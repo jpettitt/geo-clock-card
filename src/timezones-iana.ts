@@ -8,6 +8,8 @@
 // — the input that `Intl.DateTimeFormat({ timeZone })` needs to apply
 // the correct DST/standard offset for any given moment.
 
+import { hourCycleOpts, type HourCycle } from './intl.js';
+
 interface IanaFeatureCollection {
   type: 'FeatureCollection';
   features: Array<{
@@ -265,24 +267,29 @@ interface FormatterSet {
 
 const FORMATTER_CACHE = new Map<string, FormatterSet>();
 
-function formatters(tzid: string, locale?: string | string[]): FormatterSet {
+function formatters(
+  tzid: string,
+  locale?: string | string[],
+  hourCycle?: HourCycle,
+): FormatterSet {
   // Cache key includes the locale so a user changing UI language
   // gets fresh formatters. `undefined` is encoded as the empty
   // string so the cache stays a plain Map.
   const key = `${tzid}|${
     Array.isArray(locale) ? locale.join(',') : locale ?? ''
-  }`;
+  }|${hourCycle ?? ''}`;
   let f = FORMATTER_CACHE.get(key);
   if (!f) {
     // `undefined` → Intl uses navigator.language (or runtime default
-    // in Node). `hour12` left unspecified on purpose so the locale
-    // decides 24-hour vs AM/PM.
+    // in Node). Without a `hourCycle` the locale decides 24-hour vs
+    // AM/PM.
     f = {
       time: new Intl.DateTimeFormat(locale, {
         timeZone: tzid,
         hour: 'numeric',
         minute: '2-digit',
         second: '2-digit',
+        ...hourCycleOpts(hourCycle),
       }),
       date: new Intl.DateTimeFormat(locale, {
         timeZone: tzid,
@@ -315,8 +322,9 @@ export function zoneNow(
   now: Date,
   tzid: string,
   locale?: string | string[],
+  hourCycle?: HourCycle,
 ): ZoneNow {
-  const f = formatters(tzid, locale);
+  const f = formatters(tzid, locale, hourCycle);
   const get = (
     parts: Intl.DateTimeFormatPart[],
     type: string,

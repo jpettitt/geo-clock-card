@@ -38,7 +38,8 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
 - **Twilight glow** — warm sunrise/sunset rim along the terminator, screen-
   blended over the day side.
 - **Hour band** — 25 column meridians at every 15° of longitude, with the
-  current local hour highlighted at noon and midnight.
+  current local hour highlighted at noon and midnight. Numbered 1–12, or
+  0–23 when the card uses a 24-hour clock.
 - **Time-zone overlay**:
   - 25 visible 15° offset bands across the globe.
   - 419 IANA polygons sitting invisibly on top — hover (or tap on
@@ -47,7 +48,8 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
     local date (handy when the remote zone has rolled to a different
     day), and the hovered region outlines itself for visual feedback.
   - Time and date follow the **browser's locale** (24-hour vs AM/PM,
-    weekday/month language).
+    weekday/month language). To force a 12- or 24-hour clock, set
+    `timeFormat`, or set "Time format" in your HA profile.
   - Open ocean / Antarctic strips with no IANA polygon fall through to
     the offset band's popup.
 - **Centering modes** — `sun` (default, subsolar point — the daylit
@@ -221,6 +223,10 @@ locale: ""                  # BCP-47 tag, e.g. "fr-FR" or "ja-JP".
                             # name, the clock readout, marker times, and
                             # the 12/24-hour choice. Empty = follow the
                             # viewer's browser language.
+timeFormat: auto            # auto | 12 | 24. auto = the "Time format" in
+                            # your HA profile when it is 12 or 24 hours,
+                            # else the locale decides. 24 also numbers
+                            # the hour band 0–23.
 
 # Bundle resolution (rarely needed; not exposed in the visual editor)
 imageryBase: ""             # override the assets URL (e.g. host on a CDN)

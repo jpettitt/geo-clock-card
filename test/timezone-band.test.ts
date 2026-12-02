@@ -128,3 +128,29 @@ describe('buildHourCells (antimeridian-centered, hours only)', () => {
     }
   });
 });
+
+describe('buildHourCells hour24', () => {
+  it('is the local hour 0..23 and agrees with hour12 and the noon/midnight flags', () => {
+    // Every quarter hour across a day, at a few map centers.
+    for (let m = 0; m < 24 * 60; m += 15) {
+      const now = new Date(Date.UTC(2024, 5, 21, 0, m));
+      for (const centerLon of [180, 0, -0.75, 137.5]) {
+        for (const c of buildHourCells(now, MAP_W, centerLon)) {
+          expect(Number.isInteger(c.hour24)).toBe(true);
+          expect(c.hour24).toBeGreaterThanOrEqual(0);
+          expect(c.hour24).toBeLessThanOrEqual(23);
+          expect(c.hour12).toBe(((c.hour24 + 11) % 12) + 1);
+          expect(c.isNoon).toBe(c.hour24 === 12);
+          expect(c.isMidnight).toBe(c.hour24 === 0);
+        }
+      }
+    }
+  });
+
+  it('walks one hour per column going east', () => {
+    const cells = buildHourCells(new Date('2024-06-21T12:00:00Z'), MAP_W);
+    for (let k = 1; k < cells.length; k++) {
+      expect(cells[k].hour24).toBe((cells[k - 1].hour24 + 1) % 24);
+    }
+  });
+});

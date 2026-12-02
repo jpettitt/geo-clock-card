@@ -585,6 +585,35 @@ export class GeoClockCardEditor extends LitElement {
             @change=${this.toggle('showTimezonePopup')}
           ></ha-switch>
         </ha-formfield>
+        <div class="native-select">
+          <label for="geo-time-format">Time format</label>
+          <select
+            id="geo-time-format"
+            .value=${String(c.timeFormat ?? 'auto')}
+            @change=${(e: Event) => {
+              const v = (e.target as HTMLSelectElement).value;
+              // undefined drops the key: 'auto' is the default.
+              this.fire('timeFormat', v === '12' || v === '24' ? v : undefined);
+            }}
+          >
+            <option
+              value="auto"
+              ?selected=${String(c.timeFormat ?? 'auto') === 'auto'}
+            >
+              Auto — your profile's time format, else the locale
+            </option>
+            <option value="12" ?selected=${String(c.timeFormat) === '12'}>
+              12-hour (AM/PM)
+            </option>
+            <option value="24" ?selected=${String(c.timeFormat) === '24'}>
+              24-hour (hour band 0–23)
+            </option>
+          </select>
+        </div>
+        <div class="help">
+          Auto uses the time format in your Home Assistant profile when it
+          is set to 12 or 24 hours. Otherwise the locale below decides.
+        </div>
         <ha-textfield
           label="Locale (BCP-47, e.g. fr-FR)"
           .value=${c.locale ?? ''}

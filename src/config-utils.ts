@@ -5,6 +5,8 @@
  * custom element at import time, which node can't do).
  */
 
+import type { TimeFormat } from './types.js';
+
 export function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
 }
@@ -41,6 +43,16 @@ export function validateLocale(locale: string | undefined): string | undefined {
     );
     return undefined;
   }
+}
+
+/** YAML gives `timeFormat: 24` as a number, the editor as a string. */
+export function sanitizeTimeFormat(v: unknown): TimeFormat {
+  if (v === 12 || v === '12') return '12';
+  if (v === 24 || v === '24') return '24';
+  if (v != null && v !== 'auto') {
+    console.warn(`geo-clock-card: invalid timeFormat "${String(v)}" — using auto`);
+  }
+  return 'auto';
 }
 
 export function parseFrozenNow(

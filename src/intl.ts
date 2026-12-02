@@ -3,6 +3,34 @@
  * vitest's node environment.
  */
 
+import type { TimeFormat } from './types.js';
+
+export type HourCycle = 'h12' | 'h23';
+
+/**
+ * Hour cycle to force, or undefined to let the locale decide. 'auto'
+ * takes HA's profile only when the user chose 12 or 24 there: its
+ * 'language'/'system' modes are HA's own guess, which can disagree
+ * with the card's locale and would change output nobody asked to
+ * change.
+ */
+export function resolveHourCycle(
+  format: TimeFormat,
+  haTimeFormat: string | undefined,
+): HourCycle | undefined {
+  const f = format === 'auto' ? haTimeFormat : format;
+  return f === '12' ? 'h12' : f === '24' ? 'h23' : undefined;
+}
+
+/** Spread into time options. `hourCycle`, not `hour12`: engines have
+ *  mapped `hour12: false` to h24 in 12-hour locales (midnight as
+ *  24:05). */
+export function hourCycleOpts(
+  hc: HourCycle | undefined,
+): Intl.DateTimeFormatOptions {
+  return hc ? { hourCycle: hc } : {};
+}
+
 const DTF_CACHE = new Map<string, Intl.DateTimeFormat>();
 
 /**

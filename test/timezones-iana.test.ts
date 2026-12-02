@@ -204,6 +204,15 @@ describe('zoneNow', () => {
     expect(r.time).toMatch(/2:00:00\s?PM/);
   });
 
+  it('a forced hour cycle overrides the locale, with its own cache entry', () => {
+    const d = new Date('2024-07-15T18:00:00Z'); // 14:00 EDT
+    expect(zoneNow(d, 'America/New_York', 'en-US', 'h23').time).toBe('14:00:00');
+    expect(zoneNow(d, 'America/New_York', LOC, 'h12').time).toMatch(/2:00:00\s?pm/i);
+    // Same zone + locale without a cycle still gets the locale default.
+    expect(zoneNow(d, 'America/New_York', 'en-US').time).toMatch(/2:00:00\s?PM/);
+    expect(zoneNow(d, 'America/New_York', LOC).time).toBe('14:00:00');
+  });
+
   it('localizes the zone NAME by locale (not pinned to English)', () => {
     // Regression guard: the long zone-name formatter once hardcoded
     // en-US, so the popup name never localized. Assert it differs from

@@ -41,6 +41,13 @@
       for hover and lookup; colors pass `CSS.supports`; one IANA load in
       flight at a time. Web: planner caret/aria-expanded follow the
       restored open state; adding "My location" re-renders at once.
+- [x] 24-hour clock (issue #13): `timeFormat: auto | 12 | 24` forces
+      `hourCycle` on the readout, marker times, popups, and numbers the
+      hour band 0–23. `auto` follows the HA profile "Time format" only
+      when it is 12 or 24 (its language/system modes leave the locale
+      in charge, so default output is unchanged). HA visual editor
+      select; web/extension Customize panel "Time" select + `time=`
+      URL param. Extension needs a rebuild + store upload to get it.
 
 ## v0.2.10
 

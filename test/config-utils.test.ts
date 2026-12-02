@@ -3,6 +3,7 @@ import {
   clamp,
   num,
   validateLocale,
+  sanitizeTimeFormat,
   parseFrozenNow,
   sanitizeCssColor,
   sanitizeImageryBase,
@@ -56,6 +57,31 @@ describe('validateLocale', () => {
   it('maps empty/undefined to undefined (browser default)', () => {
     expect(validateLocale(undefined)).toBeUndefined();
     expect(validateLocale('')).toBeUndefined();
+  });
+});
+
+describe('sanitizeTimeFormat', () => {
+  it('accepts 12/24 as YAML numbers or editor strings', () => {
+    expect(sanitizeTimeFormat(12)).toBe('12');
+    expect(sanitizeTimeFormat('12')).toBe('12');
+    expect(sanitizeTimeFormat(24)).toBe('24');
+    expect(sanitizeTimeFormat('24')).toBe('24');
+  });
+
+  it('maps unset and auto to auto without a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const v of [undefined, null, 'auto']) expect(sanitizeTimeFormat(v)).toBe('auto');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('falls back to auto with a warning for anything else', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const v of ['24h', 'h23', 0, true, '']) {
+      expect(sanitizeTimeFormat(v), String(v)).toBe('auto');
+    }
+    expect(warn).toHaveBeenCalledTimes(5);
+    warn.mockRestore();
   });
 });
 

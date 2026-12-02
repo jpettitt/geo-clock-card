@@ -24,5 +24,7 @@ export function hassChangeAffects(
   ) {
     return true;
   }
+  // Profile "Time format" — timeFormat: auto follows it.
+  if (prev.locale?.time_format !== next.locale?.time_format) return true;
   return entityIds.some((id) => prev.states?.[id] !== next.states?.[id]);
 }
