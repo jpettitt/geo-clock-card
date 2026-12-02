@@ -30,6 +30,8 @@ import {
   type IanaPolygon,
 } from './timezones-iana.js';
 import { dayImageForDate } from './day-image.js';
+import { dateTimeFormat, supportedTimeZone } from './intl.js';
+import { hassChangeAffects } from './hass-change.js';
 import type {
   GeoClockCardConfig,
   HassLike,
@@ -145,6 +147,13 @@ export class GeoClockCard extends LitElement {
   private tzData: Awaited<ReturnType<typeof loadTimezones>> | null = null;
   private tzIanaData: Awaited<ReturnType<typeof loadIanaTimezones>> | null = null;
   private ianaTzCache = new Map<string, string | null>();
+  /** URL of the in-flight IANA load. maybeLoadIanaTimezones runs from
+   *  setConfig, connectedCallback and every relevant hass change; this
+   *  keeps one load from collecting a then() (and a tz-ready event) per
+   *  call. */
+  private tzIanaLoadingUrl: string | null = null;
+  /** Entity IDs render() reads from hass.states; see shouldUpdate. */
+  private watchedEntities: string[] = [];
   @state() private hoveredIana: IanaPolygon | null = null;
   @state() private hoveredOffset: TzPolygon | null = null;
   @state() private hoveredMarker: ResolvedMarker | null = null;
@@ -574,6 +583,14 @@ export class GeoClockCard extends LitElement {
       locale: validateLocale(config.locale || undefined),
       frozenNow,
     };
+    const c = this.config;
+    this.watchedEntities = [
+      ...c.markers.map((m) => m.entity),
+      ...(c.center === 'entity' && c.centerEntity ? [c.centerEntity] : []),
+      ...(c.mainTimeSource === 'entity' && c.mainTimeEntity
+        ? [c.mainTimeEntity]
+        : []),
+    ];
     // Pin or release the clocks based on the frozen setting.
     const seed = frozenNow ?? new Date();
     this.displayNow = seed;
@@ -588,7 +605,23 @@ export class GeoClockCard extends LitElement {
     this.maybeLoadIanaTimezones();
   }
 
+  protected override shouldUpdate(changed: PropertyValues<this>): boolean {
+    // Only a hass-only change is skippable. Ticks, hover and the bare
+    // requestUpdate() from the async data loads (empty map) render.
+    if (changed.size !== 1 || !changed.has('hass')) return true;
+    return hassChangeAffects(
+      changed.get('hass'),
+      this.hass,
+      this.watchedEntities,
+    );
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
+    // HA calls setConfig before assigning hass, so whether the home
+    // clock needs the polygon lookup is only knowable from here.
+    if (changed.has('hass') && this.tzIanaData === null) {
+      this.maybeLoadIanaTimezones();
+    }
     if (!changed.has('previewNow')) return;
     // A frozen config (`now:` in YAML) outranks the preview — the
     // timer is already stopped and render ignores previewNow.
@@ -742,9 +775,12 @@ export class GeoClockCard extends LitElement {
     // only when none of these apply.
     const needForMarkers = this.config.markers.length > 0;
     const needForEntityClock = this.config.mainTimeSource === 'entity';
+    // Undecidable until hass arrives — willUpdate re-runs this then.
     const needForHomeClock =
-      this.config.mainTimeSource === 'home' &&
-      typeof this.hass?.config?.time_zone !== 'string';
+      this.hass !== undefined &&
+      (this.config.mainTimeSource === 'home' ||
+        (this.config.showHomeMarker && this.config.showHomeMarkerLabel)) &&
+      typeof this.hass.config?.time_zone !== 'string';
     if (
       !this.config.showTimezoneBoundaries &&
       !needForMarkers &&
@@ -754,8 +790,11 @@ export class GeoClockCard extends LitElement {
       return;
     }
     const url = this.config.imageryBase + TZ_IANA_DATA;
+    if (this.tzIanaLoadingUrl === url) return;
+    this.tzIanaLoadingUrl = url;
     loadIanaTimezones(url)
       .then((data) => {
+        this.tzIanaLoadingUrl = null;
         this.tzIanaData = data;
         this.ianaTzCache.clear();
         this.requestUpdate();
@@ -769,6 +808,7 @@ export class GeoClockCard extends LitElement {
         );
       })
       .catch((err) => {
+        this.tzIanaLoadingUrl = null;
         // Same fallback as the offset layer: skip silently if the
         // file isn't there. The offset layer alone still works.
         console.warn(
@@ -866,7 +906,8 @@ export class GeoClockCard extends LitElement {
     const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
     let val = this.ianaTzCache.get(key);
     if (val === undefined) {
-      val = findIanaZoneForLatLon(this.tzIanaData, lat, lon);
+      const found = findIanaZoneForLatLon(this.tzIanaData, lat, lon);
+      val = found && supportedTimeZone(found);
       if (this.ianaTzCache.size >= 512) this.ianaTzCache.clear();
       this.ianaTzCache.set(key, val);
     }
@@ -891,7 +932,7 @@ export class GeoClockCard extends LitElement {
         // lookup. Only fall through to the polygon hit-test when the
         // attribute is missing (rare).
         const tz = this.hass?.config?.time_zone;
-        if (typeof tz === 'string' && tz) return tz;
+        if (typeof tz === 'string' && tz) return supportedTimeZone(tz) ?? undefined;
         const home = this.resolveHomeLatLon();
         if (home && this.tzIanaData) {
           return (
@@ -1629,7 +1670,7 @@ export class GeoClockCard extends LitElement {
    *  independently of `mainTimeSource`. */
   private resolveHomeTimezone(): string | undefined {
     const tz = this.hass?.config?.time_zone;
-    if (typeof tz === 'string' && tz) return tz;
+    if (typeof tz === 'string' && tz) return supportedTimeZone(tz) ?? undefined;
     const home = this.resolveHomeLatLon();
     if (home && this.tzIanaData) {
       return (
@@ -1820,7 +1861,16 @@ export class GeoClockCard extends LitElement {
     // polygon coverage.
     if (this.hoveredIana) {
       const z = this.hoveredIana;
-      const live = zoneNow(displayNow, z.tzid, this.config?.locale);
+      const tz = supportedTimeZone(z.tzid);
+      if (!tz) {
+        return html`
+          <div class="tz-popup" style=${style}>
+            <div class="tz-popup-city">${z.cityLabel}</div>
+            <div class="tz-popup-offset">${z.tzid}</div>
+          </div>
+        `;
+      }
+      const live = zoneNow(displayNow, tz, this.config?.locale);
       return html`
         <div class="tz-popup" style=${style}>
           <div class="tz-popup-time">${live.time}</div>
@@ -1863,13 +1913,13 @@ function atOffset(
   locale?: string,
 ): { time: string; date: string } {
   const shifted = new Date(now.getTime() + offsetHours * 3_600_000);
-  const time = new Intl.DateTimeFormat(locale, {
+  const time = dateTimeFormat(locale, {
     timeZone: 'UTC',
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',
   }).format(shifted);
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = dateTimeFormat(locale, {
     timeZone: 'UTC',
     weekday: 'short',
     month: 'short',
@@ -1936,7 +1986,7 @@ function formatMarkerTime(
     minute: '2-digit',
     ...(tz ? { timeZone: tz } : {}),
   };
-  const time = new Intl.DateTimeFormat(locale, opts).format(d);
+  const time = dateTimeFormat(locale, opts).format(d);
   if (!withDay) return time;
   // Short weekday ("Wed" / "mié.") rather than long ("Wednesday")
   // — marker labels stay narrow enough to fit under the dot at
@@ -1946,7 +1996,7 @@ function formatMarkerTime(
     weekday: 'short',
     ...(tz ? { timeZone: tz } : {}),
   };
-  const day = new Intl.DateTimeFormat(locale, dayOpts).format(d);
+  const day = dateTimeFormat(locale, dayOpts).format(d);
   return `${time} ${day}`;
 }
 
@@ -1954,13 +2004,13 @@ function formatLocalTime(d: Date, tz?: string, locale?: string): string {
   // When a tz is supplied, the readout shows that zone's wall time
   // (DST-aware via Intl). Without one we fall through to the
   // browser's default zone — Pre-0.2.0 behavior.
-  return d.toLocaleTimeString(locale, {
+  return dateTimeFormat(locale, {
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',
     timeZoneName: 'short',
     ...(tz ? { timeZone: tz } : {}),
-  });
+  }).format(d);
 }
 
 function formatUtcTime(d: Date): string {
@@ -1971,13 +2021,13 @@ function formatUtcTime(d: Date): string {
 }
 
 function formatDate(d: Date, tz?: string, locale?: string): string {
-  return d.toLocaleDateString(locale, {
+  return dateTimeFormat(locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     ...(tz ? { timeZone: tz } : {}),
-  });
+  }).format(d);
 }
 
 /** Trim and validate the raw marker config. Drops entries with no

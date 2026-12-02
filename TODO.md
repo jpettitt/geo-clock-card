@@ -33,6 +33,14 @@
       serves `application/manifest+json` (and sw.js `text/javascript`)
       — R2's MIME guessing did the right thing, no workflow change
       needed. Verified 2026-09-22.
+- [x] Robustness + perf: cached `Intl.DateTimeFormat` (`src/intl.ts`);
+      `hass` updates that change no watched entity or home config skip
+      render (`src/hass-change.ts`); renamed IANA zones (Europe/Kyiv…)
+      fall back to the legacy name on old ICU, and an unknown zone no
+      longer blanks the card; enclave holes in IANA polygons are honored
+      for hover and lookup; colors pass `CSS.supports`; one IANA load in
+      flight at a time. Web: planner caret/aria-expanded follow the
+      restored open state; adding "My location" re-renders at once.
 
 ## v0.2.10
 

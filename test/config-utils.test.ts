@@ -100,6 +100,25 @@ describe('sanitizeCssColor', () => {
     expect(sanitizeCssColor(undefined)).toBeUndefined();
     expect(sanitizeCssColor('')).toBeUndefined();
   });
+
+  it('defers to CSS.supports in the browser so typos fall back to the default', () => {
+    // Stand-in for the browser's parser: knows exactly these colors.
+    const valid = new Set(['red', '#3da9fc', 'rgb(1, 2, 3)']);
+    const supports = vi.fn((_prop: string, v: string) => valid.has(v));
+    vi.stubGlobal('CSS', { supports });
+    try {
+      expect(sanitizeCssColor('red')).toBe('red');
+      expect(sanitizeCssColor('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)');
+      expect(sanitizeCssColor('orang')).toBeUndefined();
+      expect(sanitizeCssColor('rgb(,,)')).toBeUndefined();
+      // The shape gate still runs first: injection never reaches CSS.supports.
+      supports.mockClear();
+      expect(sanitizeCssColor('red; background: url(x)')).toBeUndefined();
+      expect(supports).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('sanitizeImageryBase', () => {

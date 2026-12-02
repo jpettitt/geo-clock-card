@@ -95,17 +95,27 @@ export function sanitizeImageryBase(
  * to hex / rgb[a] / hsl[a] / named-color forms closes that vector.
  * Returns undefined for anything unrecognized so the caller can
  * fall back to its default.
+ *
+ * The shape check alone passes typos (`orang`, `rgb(,,)`), and a
+ * defined-but-invalid `--geo-twilight-color` computes its consumer
+ * to `initial` — the glow vanishes instead of using the default — so
+ * where the browser can judge, CSS.supports has the final say.
  */
 export function sanitizeCssColor(input: string | undefined): string | undefined {
   if (typeof input !== 'string') return undefined;
   const v = input.trim();
-  // #abc, #abcd, #aabbcc, #aabbccdd
-  if (/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) return v;
-  // rgb(...) / rgba(...) / hsl(...) / hsla(...) — digits, dots, commas,
-  // percent, whitespace, slashes (CSS-color-4 syntax). No semicolons,
-  // braces, or url().
-  if (/^(?:rgb|rgba|hsl|hsla)\([\d.,%\s/]+\)$/i.test(v)) return v;
-  // Plain alphabetic CSS color names (red, transparent, currentcolor…)
-  if (/^[a-z]+$/i.test(v)) return v;
-  return undefined;
+  const shapeOk =
+    // #abc, #abcd, #aabbcc, #aabbccdd
+    /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ||
+    // rgb(...) / rgba(...) / hsl(...) / hsla(...) — digits, dots, commas,
+    // percent, whitespace, slashes (CSS-color-4 syntax). No semicolons,
+    // braces, or url().
+    /^(?:rgb|rgba|hsl|hsla)\([\d.,%\s/]+\)$/i.test(v) ||
+    // Plain alphabetic CSS color names (red, transparent, currentcolor…)
+    /^[a-z]+$/i.test(v);
+  if (!shapeOk) return undefined;
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
+    return CSS.supports('color', v) ? v : undefined;
+  }
+  return v;
 }

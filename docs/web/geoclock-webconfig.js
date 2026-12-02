@@ -882,6 +882,9 @@ export function initWebConfig(card, opts = {}) {
       }
       cfg.markers.push({ label: 'My location', auto: true });
       renderMarkers();
+      // ensureGeoLoop only renders after a NEW fix; with center 'me'
+      // the loop is already running and myLocation already resolved.
+      render();
       persist(); // shape changed → write the `~auto` marker to the URL
       ensureGeoLoop(); // kick off the geolocation fetch + 30-min loop
     },

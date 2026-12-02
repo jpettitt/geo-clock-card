@@ -169,6 +169,7 @@ twilightDegrees: 8          # half-band of the day/night fade, sun-elevation deg
 twilightColor: "#463701"    # hex / rgb / rgba / hsl / named color
 twilightOpacity: 0.26       # 0..1
 timezoneLineColor: "rgba(255, 255, 255, 0.18)"  # any CSS color string
+                            # (a color the browser can't parse falls back to the default)
 
 # Time
 updateInterval: 1           # seconds between clock-readout ticks (1..600).

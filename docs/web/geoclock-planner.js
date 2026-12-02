@@ -268,10 +268,11 @@ export function initPlanner(card, { webApi, bundle, mount }) {
 
   // ---- DOM skeleton ---------------------------------------------
 
-  const caret = el('span', { class: 'gcp-caret', text: '▾' });
+  // `open` may be restored from storage, so seed both from it.
+  const caret = el('span', { class: 'gcp-caret', text: open ? '▴' : '▾' });
   const toggleBtn = el(
     'button',
-    { class: 'gcp-toggle', type: 'button', 'aria-expanded': 'false' },
+    { class: 'gcp-toggle', type: 'button', 'aria-expanded': String(open) },
     caret,
     'Plan a meeting',
   );
