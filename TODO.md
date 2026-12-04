@@ -1,5 +1,29 @@
 # TODO
 
+## v0.4.0
+
+0.3.0 shipped to geoclock.world only (never tagged for HACS); its
+`/v0.3.0/` path is immutable, so these changes ship as 0.4.0.
+
+- [ ] Beta `v0.4.0-beta1` (from `issue-13-24h-clock`), then final 0.4.0.
+- [x] Robustness + perf: cached `Intl.DateTimeFormat` (`src/intl.ts`);
+      `hass` updates that change no watched entity or home config skip
+      render (`src/hass-change.ts`); renamed IANA zones (Europe/Kyiv…)
+      fall back to the legacy name on old ICU, and an unknown zone no
+      longer blanks the card; enclave holes in IANA polygons are honored
+      for hover and lookup; colors pass `CSS.supports`; one IANA load in
+      flight at a time. Web: planner caret/aria-expanded follow the
+      restored open state; adding "My location" re-renders at once.
+- [x] 24-hour clock (issue #13): `timeFormat: auto | 12 | 24` forces
+      `hourCycle` on the readout, marker times, popups, and numbers the
+      hour band 0–23. `auto` follows the HA profile "Time format" only
+      when it is 12 or 24 (its language/system modes leave the locale
+      in charge, so default output is unchanged). HA visual editor
+      select; web/extension Customize panel "Time" select + `time=`
+      URL param. Extension needs a rebuild + store upload to get it.
+- [ ] README install section for the HA Marketplace (draft in
+      `.dev/marketplace-changes.md`) before the final release.
+
 ## v0.3.0
 
 - [x] Meeting planner on geoclock.world: 48 h heat strip under the map
@@ -33,21 +57,6 @@
       serves `application/manifest+json` (and sw.js `text/javascript`)
       — R2's MIME guessing did the right thing, no workflow change
       needed. Verified 2026-09-22.
-- [x] Robustness + perf: cached `Intl.DateTimeFormat` (`src/intl.ts`);
-      `hass` updates that change no watched entity or home config skip
-      render (`src/hass-change.ts`); renamed IANA zones (Europe/Kyiv…)
-      fall back to the legacy name on old ICU, and an unknown zone no
-      longer blanks the card; enclave holes in IANA polygons are honored
-      for hover and lookup; colors pass `CSS.supports`; one IANA load in
-      flight at a time. Web: planner caret/aria-expanded follow the
-      restored open state; adding "My location" re-renders at once.
-- [x] 24-hour clock (issue #13): `timeFormat: auto | 12 | 24` forces
-      `hourCycle` on the readout, marker times, popups, and numbers the
-      hour band 0–23. `auto` follows the HA profile "Time format" only
-      when it is 12 or 24 (its language/system modes leave the locale
-      in charge, so default output is unchanged). HA visual editor
-      select; web/extension Customize panel "Time" select + `time=`
-      URL param. Extension needs a rebuild + store upload to get it.
 
 ## v0.2.10
 
