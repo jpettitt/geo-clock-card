@@ -1,12 +1,12 @@
 // Visual card editor for geo-clock-card. Surfaces every config option
 // the user is likely to tweak through Home Assistant's Lovelace UI.
 //
-// We use HA's frontend components (`ha-textfield`, `ha-switch`,
-// `ha-formfield`, `ha-selector`). The catch: `ha-selector` (and the
-// entity picker it composes) is only registered AFTER HA's card-helper
-// bundle loads. Calling `await window.loadCardHelpers()` in setConfig
-// — and gating the first render on its completion — forces that
-// registration. Without it, the picker tags appear in the DOM as inert
+// Fields are native <select> / <input type="color"> or `ha-selector`,
+// HA's public selector API. Don't use HA's internal form elements: HA
+// removed `ha-textfield` and `ha-formfield`, which left this editor with
+// blank fields and unlabeled switches. `ha-selector` is only registered
+// AFTER HA's card-helper bundle loads, so the first render waits for
+// `window.loadCardHelpers()`; without it, the tags mount as inert
 // HTMLElements that render nothing.
 
 import { LitElement, html, css, type TemplateResult } from 'lit';
@@ -85,14 +85,6 @@ export class GeoClockCardEditor extends LitElement {
       font-size: 0.8rem;
       color: var(--secondary-text-color, #666);
       margin-top: -6px;
-    }
-    ha-textfield,
-    ha-select {
-      width: 100%;
-    }
-    ha-formfield {
-      display: block;
-      padding: 4px 0;
     }
     .color-row {
       display: flex;
@@ -207,21 +199,70 @@ export class GeoClockCardEditor extends LitElement {
     );
   }
 
-  private numField(field: keyof GeoClockCardConfig) {
-    return (e: Event) => {
-      const v = (e.target as HTMLInputElement).value;
-      if (v === '') {
-        this.fire(field, undefined);
-        return;
-      }
-      // Guard non-numeric entry: Number('abc') is NaN, and NaN
-      // propagates straight through the card's clamp() (Math.max/min
-      // both return NaN) into CSS filter values, visually breaking
-      // the map until the field is corrected. Treat garbage as
-      // "unset" instead.
-      const n = Number(v);
-      this.fire(field, Number.isFinite(n) ? n : undefined);
-    };
+  /** Switch row. `required: false` on all these selectors: a required
+   *  selector marks its label with "*", but every field here is optional. */
+  private renderSwitch(
+    field: keyof GeoClockCardConfig,
+    label: string,
+    checked: boolean,
+  ): TemplateResult {
+    return html`
+      <ha-selector
+        .hass=${this.hass}
+        .selector=${{ boolean: {} }}
+        .label=${label}
+        .value=${checked}
+        .required=${false}
+        @value-changed=${(e: CustomEvent) =>
+          this.fire(field, e.detail?.value === true)}
+      ></ha-selector>
+    `;
+  }
+
+  /** Number box. The default goes in the placeholder, not the value:
+   *  selectors send value-changed on each keystroke, so a cleared field
+   *  holding the default would refill itself while the user types. */
+  private renderNumber(
+    field: keyof GeoClockCardConfig,
+    label: string,
+    value: number | undefined,
+    defaultValue: number | undefined,
+    range: { min: number; max: number; step: number },
+  ): TemplateResult {
+    return html`
+      <ha-selector
+        .hass=${this.hass}
+        .selector=${{ number: { ...range, mode: 'box' } }}
+        .label=${label}
+        .value=${value}
+        .placeholder=${defaultValue}
+        .required=${false}
+        @value-changed=${(e: CustomEvent) => {
+          // NaN would pass through the card's clamp() into CSS filter
+          // values and break the map; treat it as "unset".
+          const n = e.detail?.value;
+          this.fire(field, typeof n === 'number' && Number.isFinite(n) ? n : undefined);
+        }}
+      ></ha-selector>
+    `;
+  }
+
+  private renderText(
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+  ): TemplateResult {
+    return html`
+      <ha-selector
+        .hass=${this.hass}
+        .selector=${{ text: {} }}
+        .label=${label}
+        .value=${value}
+        .required=${false}
+        @value-changed=${(e: CustomEvent) =>
+          onChange(String(e.detail?.value ?? ''))}
+      ></ha-selector>
+    `;
   }
 
 
@@ -289,21 +330,20 @@ export class GeoClockCardEditor extends LitElement {
 
   /** Validate a BCP-47 tag before it lands in the config; an invalid
    *  tag is ignored (the card would discard it anyway, with only a
-   *  console warning the user may never see). */
-  private localeField() {
-    return (e: Event) => {
-      const v = (e.target as HTMLInputElement).value.trim();
-      if (!v) {
-        this.fire('locale', undefined);
-        return;
-      }
-      try {
-        new Intl.DateTimeFormat(v);
-      } catch {
-        return;
-      }
-      this.fire('locale', v);
-    };
+   *  console warning the user may never see). This also skips the
+   *  partial tags typed on the way to a valid one, like "fr-". */
+  private setLocale(raw: string): void {
+    const v = raw.trim();
+    if (!v) {
+      this.fire('locale', undefined);
+      return;
+    }
+    try {
+      new Intl.DateTimeFormat(v);
+    } catch {
+      return;
+    }
+    this.fire('locale', v);
   }
 
   private patchMarkerColor(
@@ -314,12 +354,6 @@ export class GeoClockCardEditor extends LitElement {
     return (e: Event) => {
       const v = (e.target as HTMLInputElement).value;
       this.patchMarker(index, { [field]: this.applyAlpha(v, oldColor) });
-    };
-  }
-
-  private toggle(field: keyof GeoClockCardConfig) {
-    return (e: Event) => {
-      this.fire(field, (e.target as HTMLInputElement).checked);
     };
   }
 
@@ -452,19 +486,13 @@ export class GeoClockCardEditor extends LitElement {
         </div>
 
         ${center === 'longitude'
-          ? html`
-              <ha-textfield
-                label="Longitude (-180 to 180)"
-                type="number"
-                min="-180"
-                max="180"
-                step="0.1"
-                .value=${c.centerLongitude == null
-                  ? ''
-                  : String(c.centerLongitude)}
-                @change=${this.numField('centerLongitude')}
-              ></ha-textfield>
-            `
+          ? this.renderNumber(
+              'centerLongitude',
+              'Longitude (-180 to 180)',
+              c.centerLongitude,
+              undefined,
+              { min: -180, max: 180, step: 0.1 },
+            )
           : ''}
         ${center === 'entity'
           ? html`
@@ -483,21 +511,17 @@ export class GeoClockCardEditor extends LitElement {
             `
           : ''}
 
-        <ha-formfield label="Show home marker on map">
-          <ha-switch
-            ?checked=${c.showHomeMarker ?? false}
-            @change=${this.toggle('showHomeMarker')}
-          ></ha-switch>
-        </ha-formfield>
+        ${this.renderSwitch(
+          'showHomeMarker',
+          'Show home marker on map',
+          c.showHomeMarker ?? false,
+        )}
         ${c.showHomeMarker
-          ? html`
-              <ha-formfield label="Show home name and current time under the marker">
-                <ha-switch
-                  ?checked=${c.showHomeMarkerLabel ?? false}
-                  @change=${this.toggle('showHomeMarkerLabel')}
-                ></ha-switch>
-              </ha-formfield>
-            `
+          ? this.renderSwitch(
+              'showHomeMarkerLabel',
+              'Show home name and current time under the marker',
+              c.showHomeMarkerLabel ?? false,
+            )
           : ''}
       </div>
 
@@ -547,44 +571,32 @@ export class GeoClockCardEditor extends LitElement {
 
       <div class="section">
         <div class="section-title">Display</div>
-        <ha-formfield label="Show clock readout (local time + date)">
-          <ha-switch
-            ?checked=${c.showClock ?? true}
-            @change=${this.toggle('showClock')}
-          ></ha-switch>
-        </ha-formfield>
-        <ha-formfield label="Show UTC time">
-          <ha-switch
-            ?checked=${c.showUTC ?? true}
-            @change=${this.toggle('showUTC')}
-          ></ha-switch>
-        </ha-formfield>
-        <ha-formfield label="Show hour-of-day band">
-          <ha-switch
-            ?checked=${c.showTimezoneBand ?? true}
-            @change=${this.toggle('showTimezoneBand')}
-          ></ha-switch>
-        </ha-formfield>
-        <ha-formfield label="Show time-zone hover layer (IANA zones)">
-          <ha-switch
-            ?checked=${c.showTimezoneBoundaries ?? true}
-            @change=${this.toggle('showTimezoneBoundaries')}
-          ></ha-switch>
-        </ha-formfield>
-        <ha-formfield label="Show 15° offset bands">
-          <ha-switch
-            ?checked=${c.showTimezoneRegions ??
-            c.showTimezoneBoundaries ??
-            true}
-            @change=${this.toggle('showTimezoneRegions')}
-          ></ha-switch>
-        </ha-formfield>
-        <ha-formfield label="Show hover popup (live time at the pointed-to zone)">
-          <ha-switch
-            ?checked=${c.showTimezonePopup ?? true}
-            @change=${this.toggle('showTimezonePopup')}
-          ></ha-switch>
-        </ha-formfield>
+        ${this.renderSwitch(
+          'showClock',
+          'Show clock readout (local time + date)',
+          c.showClock ?? true,
+        )}
+        ${this.renderSwitch('showUTC', 'Show UTC time', c.showUTC ?? true)}
+        ${this.renderSwitch(
+          'showTimezoneBand',
+          'Show hour-of-day band',
+          c.showTimezoneBand ?? true,
+        )}
+        ${this.renderSwitch(
+          'showTimezoneBoundaries',
+          'Show time-zone hover layer (IANA zones)',
+          c.showTimezoneBoundaries ?? true,
+        )}
+        ${this.renderSwitch(
+          'showTimezoneRegions',
+          'Show 15° offset bands',
+          c.showTimezoneRegions ?? c.showTimezoneBoundaries ?? true,
+        )}
+        ${this.renderSwitch(
+          'showTimezonePopup',
+          'Show hover popup (live time at the pointed-to zone)',
+          c.showTimezonePopup ?? true,
+        )}
         <div class="native-select">
           <label for="geo-time-format">Time format</label>
           <select
@@ -614,11 +626,9 @@ export class GeoClockCardEditor extends LitElement {
           Auto uses the time format in your Home Assistant profile when it
           is set to 12 or 24 hours. Otherwise the locale below decides.
         </div>
-        <ha-textfield
-          label="Locale (BCP-47, e.g. fr-FR)"
-          .value=${c.locale ?? ''}
-          @change=${this.localeField()}
-        ></ha-textfield>
+        ${this.renderText('Locale (BCP-47, e.g. fr-FR)', c.locale ?? '', (v) =>
+          this.setLocale(v),
+        )}
         <div class="help">
           Governs clock, marker times, and popup zone names. Empty =
           follow the viewer's browser language. Invalid tags are ignored.
@@ -627,15 +637,13 @@ export class GeoClockCardEditor extends LitElement {
 
       <div class="section">
         <div class="section-title">Update rate</div>
-        <ha-textfield
-          label="Clock tick (seconds, 1–600)"
-          type="number"
-          min="1"
-          max="600"
-          step="1"
-          .value=${String(c.updateInterval ?? 1)}
-          @change=${this.numField('updateInterval')}
-        ></ha-textfield>
+        ${this.renderNumber(
+          'updateInterval',
+          'Clock tick (seconds, 1–600)',
+          c.updateInterval,
+          1,
+          { min: 1, max: 600, step: 1 },
+        )}
         <div class="help">
           The map itself auto-throttles separately — it only re-renders
           when the subsolar point has shifted enough to be visible at 4K.
@@ -686,12 +694,11 @@ export class GeoClockCardEditor extends LitElement {
               </option>
             </select>
           </div>
-          <ha-formfield label="Show weekday after the time (e.g. 12:22 PM Friday)">
-            <ha-switch
-              ?checked=${c.markerShowDay ?? true}
-              @change=${this.toggle('markerShowDay')}
-            ></ha-switch>
-          </ha-formfield>
+          ${this.renderSwitch(
+            'markerShowDay',
+            'Show weekday after the time (e.g. 12:22 PM Friday)',
+            c.markerShowDay ?? true,
+          )}
           <div class="color-row">
             <label for="marker-color">Default marker color</label>
             <input
@@ -742,14 +749,11 @@ export class GeoClockCardEditor extends LitElement {
                   value: m.entity ?? '',
                   onChange: (v) => this.patchMarker(i, { entity: v }),
                 })}
-                <ha-textfield
-                  label="Label (optional — defaults to entity friendly_name)"
-                  .value=${m.label ?? ''}
-                  @change=${(e: Event) =>
-                    this.patchMarker(i, {
-                      label: (e.target as HTMLInputElement).value,
-                    })}
-                ></ha-textfield>
+                ${this.renderText(
+                  'Label (optional — defaults to entity friendly_name)',
+                  m.label ?? '',
+                  (v) => this.patchMarker(i, { label: v }),
+                )}
                 <div class="color-row">
                   <label for="marker-color-${i}">Marker color (optional)</label>
                   <input
@@ -809,33 +813,27 @@ export class GeoClockCardEditor extends LitElement {
         secondary="Day brightness, night contrast, twilight glow, line color"
       >
         <div class="section panel-body">
-          <ha-textfield
-            label="Day brightness (0–5)"
-            type="number"
-            min="0"
-            max="5"
-            step="0.05"
-            .value=${String(c.dayBrightness ?? 1.15)}
-            @change=${this.numField('dayBrightness')}
-          ></ha-textfield>
-          <ha-textfield
-            label="Night contrast (0–5)"
-            type="number"
-            min="0"
-            max="5"
-            step="0.05"
-            .value=${String(c.nightContrast ?? 1)}
-            @change=${this.numField('nightContrast')}
-          ></ha-textfield>
-          <ha-textfield
-            label="Twilight band (1–18 sun-elevation degrees)"
-            type="number"
-            min="1"
-            max="18"
-            step="1"
-            .value=${String(c.twilightDegrees ?? 8)}
-            @change=${this.numField('twilightDegrees')}
-          ></ha-textfield>
+          ${this.renderNumber(
+            'dayBrightness',
+            'Day brightness (0–5)',
+            c.dayBrightness,
+            1.15,
+            { min: 0, max: 5, step: 0.05 },
+          )}
+          ${this.renderNumber(
+            'nightContrast',
+            'Night contrast (0–5)',
+            c.nightContrast,
+            1,
+            { min: 0, max: 5, step: 0.05 },
+          )}
+          ${this.renderNumber(
+            'twilightDegrees',
+            'Twilight band (1–18 sun-elevation degrees)',
+            c.twilightDegrees,
+            8,
+            { min: 1, max: 18, step: 1 },
+          )}
           <div class="color-row">
             <label for="twilight-color">Twilight color</label>
             <input
@@ -845,15 +843,13 @@ export class GeoClockCardEditor extends LitElement {
               @change=${this.colorField('twilightColor')}
             />
           </div>
-          <ha-textfield
-            label="Twilight opacity (0–1)"
-            type="number"
-            min="0"
-            max="1"
-            step="0.02"
-            .value=${String(c.twilightOpacity ?? 0.26)}
-            @change=${this.numField('twilightOpacity')}
-          ></ha-textfield>
+          ${this.renderNumber(
+            'twilightOpacity',
+            'Twilight opacity (0–1)',
+            c.twilightOpacity,
+            0.26,
+            { min: 0, max: 1, step: 0.02 },
+          )}
           <div class="color-row">
             <label for="tz-line-color">Time-zone line color</label>
             <input

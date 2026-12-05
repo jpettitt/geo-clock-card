@@ -5,7 +5,13 @@
 0.3.0 shipped to geoclock.world only (never tagged for HACS); its
 `/v0.3.0/` path is immutable, so these changes ship as 0.4.0.
 
-- [ ] Beta `v0.4.0-beta1` (from `issue-13-24h-clock`), then final 0.4.0.
+- [x] Beta `v0.4.0-beta1` (from `issue-13-24h-clock`).
+- [ ] Beta `v0.4.0-beta2` (editor fix), then final 0.4.0.
+- [x] Visual editor: every field is `ha-selector` (or native). HA removed
+      `ha-textfield` (2026.5: 8 fields drew blank) and `ha-formfield`
+      (2026.11: switches lost their labels). Checked in HA 2026.12.0 and
+      2026.3.4 testbeds; `test/editor-elements.test.ts` allows only
+      `ha-selector` and `ha-expansion-panel`.
 - [x] Robustness + perf: cached `Intl.DateTimeFormat` (`src/intl.ts`);
       `hass` updates that change no watched entity or home config skip
       render (`src/hass-change.ts`); renamed IANA zones (Europe/Kyiv…)
