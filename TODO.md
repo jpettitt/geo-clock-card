@@ -12,6 +12,9 @@
       (2026.11: switches lost their labels). Checked in HA 2026.12.0 and
       2026.3.4 testbeds; `test/editor-elements.test.ts` allows only
       `ha-selector` and `ha-expansion-panel`.
+- [x] Light themes: the readout, date and zone popup took the theme's
+      dark text color over the dark map. Card text is now `#fff`
+      (`test/card-text-color.test.ts`).
 - [x] Robustness + perf: cached `Intl.DateTimeFormat` (`src/intl.ts`);
       `hass` updates that change no watched entity or home config skip
       render (`src/hass-change.ts`); renamed IANA zones (Europe/Kyiv…)

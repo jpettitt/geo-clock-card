@@ -205,7 +205,9 @@ export class GeoClockCard extends LitElement {
       background: var(--ha-card-background, var(--card-background-color, #111));
       border-radius: var(--ha-card-border-radius, 12px);
       overflow: hidden;
-      color: var(--primary-text-color, #fff);
+      /* Not the theme's text color: all text sits on the dark map or a
+         dark popup, so a light theme's dark text was unreadable. */
+      color: #fff;
       --geo-tz-bg: rgba(8, 14, 28, 0.85);
       --geo-tz-hour: #d8e2f0;
       --geo-tz-noon: #ffd866;
@@ -483,7 +485,7 @@ export class GeoClockCard extends LitElement {
       top: 0;
       pointer-events: none;
       background: rgba(8, 14, 28, 0.92);
-      color: var(--primary-text-color, #fff);
+      color: #fff;
       border-radius: 8px;
       padding: 8px 12px;
       font-family: var(--paper-font-headline_-_font-family, system-ui, sans-serif);
