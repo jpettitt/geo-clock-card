@@ -6,7 +6,8 @@
 `/v0.3.0/` path is immutable, so these changes ship as 0.4.0.
 
 - [x] Beta `v0.4.0-beta1` (from `issue-13-24h-clock`).
-- [ ] Beta `v0.4.0-beta2` (editor fix), then final 0.4.0.
+- [x] Beta `v0.4.0-beta2` (editor and light-theme fixes).
+- [ ] Final 0.4.0.
 - [x] Visual editor: every field is `ha-selector` (or native). HA removed
       `ha-textfield` (2026.5: 8 fields drew blank) and `ha-formfield`
       (2026.11: switches lost their labels). Checked in HA 2026.12.0 and
