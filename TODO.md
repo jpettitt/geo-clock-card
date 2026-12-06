@@ -1,5 +1,44 @@
 # TODO
 
+## v0.4.0
+
+0.3.0 shipped to geoclock.world only (never tagged for HACS); its
+`/v0.3.0/` path is immutable, so these changes ship as 0.4.0.
+
+- [x] Beta `v0.4.0-beta1` (from `issue-13-24h-clock`).
+- [x] Beta `v0.4.0-beta2` (editor and light-theme fixes).
+- [x] Final 0.4.0.
+- [ ] Ask for inclusion in the default catalog (hacs/default PR, `plugin`
+      list) once 0.4.0 is released and `hacs.yml` passes on `main`.
+- [x] Visual editor: every field is `ha-selector` (or native). HA removed
+      `ha-textfield` (2026.5: 8 fields drew blank) and `ha-formfield`
+      (2026.11: switches lost their labels). Checked in HA 2026.12.0 and
+      2026.3.4 testbeds; `test/editor-elements.test.ts` allows only
+      `ha-selector` and `ha-expansion-panel`.
+- [x] Light themes: the readout, date and zone popup took the theme's
+      dark text color over the dark map. Card text is now `#fff`
+      (`test/card-text-color.test.ts`).
+- [x] Robustness + perf: cached `Intl.DateTimeFormat` (`src/intl.ts`);
+      `hass` updates that change no watched entity or home config skip
+      render (`src/hass-change.ts`); renamed IANA zones (Europe/Kyiv…)
+      fall back to the legacy name on old ICU, and an unknown zone no
+      longer blanks the card; enclave holes in IANA polygons are honored
+      for hover and lookup; colors pass `CSS.supports`; one IANA load in
+      flight at a time. Web: planner caret/aria-expanded follow the
+      restored open state; adding "My location" re-renders at once.
+- [x] 24-hour clock (issue #13): `timeFormat: auto | 12 | 24` forces
+      `hourCycle` on the readout, marker times, popups, and numbers the
+      hour band 0–23. `auto` follows the HA profile "Time format" only
+      when it is 12 or 24 (its language/system modes leave the locale
+      in charge, so default output is unchanged). HA visual editor
+      select; web/extension Customize panel "Time" select + `time=`
+      URL param. Extension needs a rebuild + store upload to get it.
+- [x] README install section for the HA Marketplace (2026.11+), HACS
+      (2026.10 and earlier) and resources managed in YAML.
+- [x] HACS validation workflow (`.github/workflows/hacs.yml`): every
+      push, nightly, and by hand. No `pull_request` trigger, because a
+      fork PR is checked against the fork.
+
 ## v0.3.0
 
 - [x] Meeting planner on geoclock.world: 48 h heat strip under the map

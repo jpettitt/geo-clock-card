@@ -1,8 +1,9 @@
 // Hour-of-day band rendered above the map.
 //
 // One column per 15° of longitude (24 zones around the planet). Each
-// column shows the current local hour at that meridian. The noon and
-// midnight columns are highlighted; everything else is just a number.
+// column shows the current local hour at that meridian, 1–12 or (in
+// 24-hour mode) 0–23. The noon and midnight columns are highlighted;
+// everything else is just a number.
 //
 // Cells are positioned at xK = k · (mapWidth / 24) for k ∈ [0, 24].
 // The leftmost cell (k=0) maps to the longitude at the canvas's left
@@ -23,6 +24,8 @@ export interface HourCell {
   centerX: number;
   /** 1..12 in 12-hour-clock form */
   hour12: number;
+  /** 0..23 in 24-hour-clock form */
+  hour24: number;
   /** Local 24-hour hour-of-day is 12 */
   isNoon: boolean;
   /** Local 24-hour hour-of-day is 0 */
@@ -63,6 +66,7 @@ export function buildHourCells(
       realLon,
       centerX: k * colW,
       hour12: ((local24 + 11) % 12) + 1,
+      hour24: local24,
       isNoon: local24 === 12,
       isMidnight: local24 === 0,
     });
@@ -74,6 +78,7 @@ export function timezoneBand(
   now: Date,
   mapWidth: number,
   centerLon = 180,
+  use24h = false,
 ): SVGTemplateResult {
   const cells = buildHourCells(now, mapWidth, centerLon);
   const bandY = -BAND_H;
@@ -95,7 +100,7 @@ export function timezoneBand(
         (c) => svg`
         <text class="tz-hour${c.isNoon ? ' noon' : ''}${c.isMidnight ? ' mid' : ''}"
               x="${c.centerX}" y="${textY}"
-              text-anchor="middle" dominant-baseline="central">${c.hour12}</text>`,
+              text-anchor="middle" dominant-baseline="central">${use24h ? c.hour24 : c.hour12}</text>`,
       )}
 
       ${tickXs.map(

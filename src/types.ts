@@ -33,7 +33,15 @@ export interface HassLike {
    *  resolution — the editor passes `hass` opaquely to
    *  `<ha-selector>`, which uses everything itself. */
   states?: Record<string, { attributes?: Record<string, unknown> }>;
+  /** The user's profile settings. We read only `time_format`:
+   *  'language' | 'system' | '12' | '24'. */
+  locale?: { time_format?: string };
 }
+
+/** 12/24-hour clock choice. 'auto' follows the HA profile's "Time
+ *  format" when it is set to 12 or 24 hours; otherwise the locale
+ *  decides. */
+export type TimeFormat = 'auto' | '12' | '24';
 
 /** Where the main clock readout draws its time from.
  *  - 'home' (default since 0.2.0): the IANA zone at the HA-configured
@@ -212,6 +220,10 @@ export interface GeoClockCardConfig {
    *  Governs the popup's localized timezone name, the clock readout,
    *  marker times, and 12/24-hour choice. */
   locale?: string;
+  /** 12- or 24-hour clock for the readout, marker times, popups and
+   *  hour band. Default 'auto' (see `TimeFormat`). YAML may give the
+   *  bare number (`timeFormat: 24`). */
+  timeFormat?: TimeFormat | 12 | 24;
 }
 
 export interface ResolvedConfig {
@@ -250,6 +262,7 @@ export interface ResolvedConfig {
   /** BCP-47 locale for all formatting, or `undefined` to follow the
    *  browser/runtime default. */
   locale?: string;
+  timeFormat: TimeFormat;
   mainTimeSource: MainTimeSource;
   mainTimeEntity?: string;
   /** When set, the clock is frozen at this Date and the timer is disabled. */

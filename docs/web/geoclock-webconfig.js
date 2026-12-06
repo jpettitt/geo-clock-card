@@ -47,6 +47,7 @@ const DEFAULTS = {
   banner: true, // host page's top banner (only wired when the host
   //              passes opts.bannerEl — the extension has none)
   locale: '', // BCP-47 tag; '' = follow the browser language
+  time: 'auto', // 'auto' | '12' | '24'; auto = the locale decides
   markerDay: DEF_MARKER_DAY, // global day-side marker color
   markerNight: DEF_MARKER_NIGHT, // global night-side marker color
   // [{ label, lat, lon, dayColor?, nightColor? }] — per-marker
@@ -66,6 +67,8 @@ const isValidLocale = (s) => {
     return false;
   }
 };
+
+const isTimeFormat = (s) => s === '12' || s === '24';
 
 const STORAGE_KEY = 'geoclock.webconfig.v1';
 const REMEMBER_KEY = 'geoclock.remember.v1';
@@ -183,6 +186,7 @@ function configFromUrl(src = paramSource()) {
   if (p.get('utc') === '0') cfg.utc = false;
   if (p.get('banner') === '0') cfg.banner = false;
   if (isValidLocale(p.get('locale'))) cfg.locale = p.get('locale');
+  if (isTimeFormat(p.get('time'))) cfg.time = p.get('time');
   if (isHex(p.get('mday') || '')) cfg.markerDay = p.get('mday');
   if (isHex(p.get('mnight') || '')) cfg.markerNight = p.get('mnight');
   cfg.markers = p.getAll('marker').map(parseMarker).filter(Boolean);
@@ -203,6 +207,7 @@ function urlFromConfig(cfg) {
   if (!cfg.utc) p.set('utc', '0');
   if (!cfg.banner) p.set('banner', '0');
   if (cfg.locale) p.set('locale', cfg.locale);
+  if (cfg.time !== 'auto') p.set('time', cfg.time);
   if (cfg.markerDay !== DEF_MARKER_DAY) p.set('mday', cfg.markerDay);
   if (cfg.markerNight !== DEF_MARKER_NIGHT) p.set('mnight', cfg.markerNight);
   for (const m of cfg.markers) p.append('marker', markerToStr(m));
@@ -221,6 +226,7 @@ function hasUrlConfig(src = paramSource()) {
     p.has('utc') ||
     p.has('banner') ||
     p.has('locale') ||
+    p.has('time') ||
     p.has('mday') ||
     p.has('mnight') ||
     p.has('marker')
@@ -261,6 +267,7 @@ function cardConfigFromWeb(cfg) {
   };
   // Locale only when set — the card treats absent as "browser default".
   if (cfg.locale) cc.locale = cfg.locale;
+  if (cfg.time !== 'auto') cc.timeFormat = cfg.time;
   if (cfg.center === 'lon') {
     cc.center = 'longitude';
     cc.centerLongitude = clampLon(cfg.lon);
@@ -322,6 +329,7 @@ function loadStored() {
       utc: parsed.utc !== false,
       banner: parsed.banner !== false,
       locale: isValidLocale(parsed.locale) ? parsed.locale : '',
+      time: isTimeFormat(parsed.time) ? parsed.time : 'auto',
       markerDay: isHex(parsed.markerDay) ? parsed.markerDay : DEF_MARKER_DAY,
       markerNight: isHex(parsed.markerNight)
         ? parsed.markerNight
@@ -882,6 +890,9 @@ export function initWebConfig(card, opts = {}) {
       }
       cfg.markers.push({ label: 'My location', auto: true });
       renderMarkers();
+      // ensureGeoLoop only renders after a NEW fix; with center 'me'
+      // the loop is already running and myLocation already resolved.
+      render();
       persist(); // shape changed → write the `~auto` marker to the URL
       ensureGeoLoop(); // kick off the geolocation fetch + 30-min loop
     },
@@ -998,6 +1009,7 @@ export function initWebConfig(card, opts = {}) {
       lonInput.value = '0';
       localeInput.value = '';
       localeErr.textContent = '';
+      timeSel.value = 'auto';
       syncToggles();
       syncGlobalColors();
       renderMarkers();
@@ -1046,6 +1058,28 @@ export function initWebConfig(card, opts = {}) {
     { class: 'gcw-row' },
     el('label', { text: 'Locale' }),
     localeInput,
+  );
+
+  // 12/24-hour override of the locale's choice; also numbers the
+  // hour band 0–23 in 24-hour mode.
+  const timeSel = el(
+    'select',
+    { class: 'gcw-input gcw-grow' },
+    el('option', { value: 'auto', text: 'Locale default' }),
+    el('option', { value: '12', text: '12-hour (AM/PM)' }),
+    el('option', { value: '24', text: '24-hour' }),
+  );
+  timeSel.value = cfg.time;
+  timeSel.addEventListener('change', () => {
+    cfg.time = isTimeFormat(timeSel.value) ? timeSel.value : 'auto';
+    render();
+    persist();
+  });
+  const timeRow = el(
+    'div',
+    { class: 'gcw-row' },
+    el('label', { text: 'Time' }),
+    timeSel,
   );
 
   const panel = el(
@@ -1103,9 +1137,10 @@ export function initWebConfig(card, opts = {}) {
       bannerRow, // null on hosts without a banner — el() skips it
       localeRow,
       localeErr,
+      timeRow,
       el('div', {
         class: 'gcw-attr',
-        text: 'Locale sets the time & date language and 12/24-hour format (e.g. fr-FR, ja-JP). Empty = browser default.',
+        text: 'Locale sets the time & date language (e.g. fr-FR, ja-JP). Empty = browser default. Time overrides its 12/24-hour format.',
       }),
     ),
     el(

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import realData from '../assets/timezones-iana.json';
 import {
   ianaToPolygons,
   cityFromTzid,
@@ -52,6 +53,39 @@ describe('ianaToPolygons', () => {
   });
 });
 
+describe('ianaToPolygons holes', () => {
+  // Signed area per `M…Z` sub-path of an SVG `d`, in projected space.
+  const subpathAreas = (d: string): number[] =>
+    d
+      .split('M')
+      .filter(Boolean)
+      .map((sp) => {
+        const pts = [...sp.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [
+          Number(m[1]),
+          Number(m[2]),
+        ]);
+        let a = 0;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          a += (pts[j][0] - pts[i][0]) * (pts[j][1] + pts[i][1]);
+        }
+        return a;
+      });
+  const outer = [[10, 0], [40, 0], [40, 30], [10, 30], [10, 0]];
+  const holeOpposite = [[20, 10], [20, 20], [30, 20], [30, 10], [20, 10]];
+  const holeSame = [...holeOpposite].reverse();
+
+  it('emits hole rings wound opposite to the outer ring', () => {
+    for (const hole of [holeOpposite, holeSame]) {
+      const [p] = ianaToPolygons(fc([polygon([outer, hole], 'Test/Outer')]), W, H);
+      const [a, b] = subpathAreas(p.d);
+      expect(subpathAreas(p.d).length).toBe(2);
+      // Opposite signs → nonzero fill leaves the hole unpainted, so
+      // hover inside it reaches the enclave's own path.
+      expect(Math.sign(a)).toBe(-Math.sign(b));
+    }
+  });
+});
+
 describe('findIanaZoneForLatLon', () => {
   // Two non-overlapping rectangles: one over the eastern Pacific (NY-ish
   // longitudes are too cluttered to mock cleanly) and one over a chunk
@@ -100,12 +134,44 @@ describe('findIanaZoneForLatLon', () => {
     expect(findIanaZoneForLatLon(data, -50, -50)).toBeNull();
   });
 
+  it('assigns a point in a hole to the enclave, not the surrounding zone', () => {
+    // Outer zone listed first: a first-match scan that ignored holes
+    // would claim the enclave.
+    const withEnclave = fc([
+      polygon(
+        [
+          [[10, 0], [40, 0], [40, 30], [10, 30], [10, 0]],
+          [[20, 10], [20, 20], [30, 20], [30, 10], [20, 10]],
+        ],
+        'Test/Outer',
+      ),
+      polygon([[[20, 10], [30, 10], [30, 20], [20, 20], [20, 10]]], 'Test/Enclave'),
+    ]);
+    expect(findIanaZoneForLatLon(withEnclave, 15, 25)).toBe('Test/Enclave');
+    expect(findIanaZoneForLatLon(withEnclave, 5, 15)).toBe('Test/Outer');
+  });
+
   it('rejects non-finite lat/lon inputs without scanning the dataset', () => {
     expect(findIanaZoneForLatLon(data, NaN, 0)).toBeNull();
     expect(findIanaZoneForLatLon(data, 0, Infinity)).toBeNull();
     expect(
       findIanaZoneForLatLon(data, undefined as unknown as number, 0),
     ).toBeNull();
+  });
+});
+
+describe('findIanaZoneForLatLon on the bundled dataset', () => {
+  const real = realData as Parameters<typeof findIanaZoneForLatLon>[0];
+
+  it.each([
+    // Enclaves cut out of a surrounding zone as GeoJSON holes.
+    ['Sokh (Uzbek exclave in Kyrgyzstan)', 'Asia/Tashkent', 39.96, 71.13],
+    ['Vorukh (Tajik exclave in Kyrgyzstan)', 'Asia/Dushanbe', 39.85, 70.58],
+    ['Hopi Reservation (no DST, inside Navajo)', 'America/Phoenix', 35.85, -110.6],
+    // Navajo Nation observes DST; it is the ring the Hopi hole is cut from.
+    ['Window Rock (Navajo Nation)', 'America/Denver', 35.68, -109.05],
+  ])('%s → %s', (_name, tzid, lat, lon) => {
+    expect(findIanaZoneForLatLon(real, lat, lon)).toBe(tzid);
   });
 });
 
@@ -136,6 +202,15 @@ describe('zoneNow', () => {
     const r = zoneNow(new Date('2024-07-15T18:00:00Z'), 'America/New_York', 'en-US');
     // en-US default is 12-hour with AM/PM marker
     expect(r.time).toMatch(/2:00:00\s?PM/);
+  });
+
+  it('a forced hour cycle overrides the locale, with its own cache entry', () => {
+    const d = new Date('2024-07-15T18:00:00Z'); // 14:00 EDT
+    expect(zoneNow(d, 'America/New_York', 'en-US', 'h23').time).toBe('14:00:00');
+    expect(zoneNow(d, 'America/New_York', LOC, 'h12').time).toMatch(/2:00:00\s?pm/i);
+    // Same zone + locale without a cycle still gets the locale default.
+    expect(zoneNow(d, 'America/New_York', 'en-US').time).toMatch(/2:00:00\s?PM/);
+    expect(zoneNow(d, 'America/New_York', LOC).time).toBe('14:00:00');
   });
 
   it('localizes the zone NAME by locale (not pinned to English)', () => {

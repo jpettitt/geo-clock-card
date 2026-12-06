@@ -29,8 +29,8 @@
 // The pin below must match package.json#version — CI greps this
 // file for '/vX.Y.Z' exactly as it does index.html and
 // wallpaper.html (deploy-site.yml + ci.yml). Bump in lockstep.
-const ASSET_BASE = '/v0.3.0';
-const CACHE = 'geoclock-' + ASSET_BASE.slice(1); // geoclock-v0.3.0
+const ASSET_BASE = '/v0.4.0';
+const CACHE = 'geoclock-' + ASSET_BASE.slice(1); // geoclock-v0.4.0
 
 // Root files this worker owns (network-first, cache fallback).
 // Explicit allowlist — anything absent is never intercepted.

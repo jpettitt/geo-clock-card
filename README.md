@@ -38,7 +38,8 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
 - **Twilight glow** — warm sunrise/sunset rim along the terminator, screen-
   blended over the day side.
 - **Hour band** — 25 column meridians at every 15° of longitude, with the
-  current local hour highlighted at noon and midnight.
+  current local hour highlighted at noon and midnight. Numbered 1–12, or
+  0–23 when the card uses a 24-hour clock.
 - **Time-zone overlay**:
   - 25 visible 15° offset bands across the globe.
   - 419 IANA polygons sitting invisibly on top — hover (or tap on
@@ -47,7 +48,8 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
     local date (handy when the remote zone has rolled to a different
     day), and the hovered region outlines itself for visual feedback.
   - Time and date follow the **browser's locale** (24-hour vs AM/PM,
-    weekday/month language).
+    weekday/month language). To force a 12- or 24-hour clock, set
+    `timeFormat`, or set "Time format" in your HA profile.
   - Open ocean / Antarctic strips with no IANA polygon fall through to
     the offset band's popup.
 - **Centering modes** — `sun` (default, subsolar point — the daylit
@@ -102,22 +104,45 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
 
 ## Install
 
-### HACS (recommended)
+### Marketplace (Home Assistant 2026.11 and later)
 
-[![Add Repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpettitt&repository=geo-clock-card&category=plugin)
+[![Open in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpettitt&repository=geo-clock-card&category=plugin)
 
-1. Click the badge above (it deep-links to your HA instance) — or
-   manually go HACS → ⋮ → **Custom repositories** → add
-   `https://github.com/jpettitt/geo-clock-card`, category **Lovelace**.
-2. Install **Geo Clock Card** from HACS.
-3. Refresh the browser. HACS adds the resource for you; otherwise:
-   Settings → Dashboards → ⋮ → **Resources** → add
-   `/hacsfiles/geo-clock-card/geo-clock-card.js` as a **JavaScript Module**.
+1. Select the button above. Or go to **Settings** > **Marketplace**, select
+   **Add from link**, enter `https://github.com/jpettitt/geo-clock-card` under
+   **GitHub link**, and select **Add**. If you must select a type, select
+   **Dashboard**.
+2. Select **Install**, then select **Install** again.
+3. Reload your browser.
 4. Add a card to your dashboard:
 
    ```yaml
    type: custom:geo-clock-card
    ```
+
+### HACS (Home Assistant 2026.10 and earlier)
+
+1. Select the button in the Marketplace section. It also opens HACS. Or go
+   to HACS > ⋮ > **Custom repositories**, add
+   `https://github.com/jpettitt/geo-clock-card`, and select the type
+   **Dashboard**.
+2. Download **Geo Clock Card** from HACS.
+3. Reload your browser.
+4. Add the card as in step 4 of the Marketplace section.
+
+### Resources in YAML
+
+If you manage dashboard resources in YAML, the Marketplace and HACS can't add
+the resource. Add it to your `resources:` list yourself. Change the `?v=`
+value after each update, because browsers keep files from `/local` for up to
+31 days:
+
+```yaml
+lovelace:
+  resources:
+    - url: /local/community/geo-clock-card/geo-clock-card.js?v=0.4.0
+      type: module
+```
 
 ### Manual
 
@@ -169,6 +194,7 @@ twilightDegrees: 8          # half-band of the day/night fade, sun-elevation deg
 twilightColor: "#463701"    # hex / rgb / rgba / hsl / named color
 twilightOpacity: 0.26       # 0..1
 timezoneLineColor: "rgba(255, 255, 255, 0.18)"  # any CSS color string
+                            # (a color the browser can't parse falls back to the default)
 
 # Time
 updateInterval: 1           # seconds between clock-readout ticks (1..600).
@@ -220,6 +246,10 @@ locale: ""                  # BCP-47 tag, e.g. "fr-FR" or "ja-JP".
                             # name, the clock readout, marker times, and
                             # the 12/24-hour choice. Empty = follow the
                             # viewer's browser language.
+timeFormat: auto            # auto | 12 | 24. auto = the "Time format" in
+                            # your HA profile when it is 12 or 24 hours,
+                            # else the locale decides. 24 also numbers
+                            # the hour band 0–23.
 
 # Bundle resolution (rarely needed; not exposed in the visual editor)
 imageryBase: ""             # override the assets URL (e.g. host on a CDN)

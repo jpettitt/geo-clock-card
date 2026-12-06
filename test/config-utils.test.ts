@@ -3,6 +3,7 @@ import {
   clamp,
   num,
   validateLocale,
+  sanitizeTimeFormat,
   parseFrozenNow,
   sanitizeCssColor,
   sanitizeImageryBase,
@@ -59,6 +60,31 @@ describe('validateLocale', () => {
   });
 });
 
+describe('sanitizeTimeFormat', () => {
+  it('accepts 12/24 as YAML numbers or editor strings', () => {
+    expect(sanitizeTimeFormat(12)).toBe('12');
+    expect(sanitizeTimeFormat('12')).toBe('12');
+    expect(sanitizeTimeFormat(24)).toBe('24');
+    expect(sanitizeTimeFormat('24')).toBe('24');
+  });
+
+  it('maps unset and auto to auto without a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const v of [undefined, null, 'auto']) expect(sanitizeTimeFormat(v)).toBe('auto');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('falls back to auto with a warning for anything else', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const v of ['24h', 'h23', 0, true, '']) {
+      expect(sanitizeTimeFormat(v), String(v)).toBe('auto');
+    }
+    expect(warn).toHaveBeenCalledTimes(5);
+    warn.mockRestore();
+  });
+});
+
 describe('parseFrozenNow', () => {
   it('parses ISO strings and Date instances', () => {
     expect(parseFrozenNow('2024-12-21T09:21:00Z')?.toISOString()).toBe(
@@ -99,6 +125,25 @@ describe('sanitizeCssColor', () => {
   it('rejects non-strings and empty-ish values', () => {
     expect(sanitizeCssColor(undefined)).toBeUndefined();
     expect(sanitizeCssColor('')).toBeUndefined();
+  });
+
+  it('defers to CSS.supports in the browser so typos fall back to the default', () => {
+    // Stand-in for the browser's parser: knows exactly these colors.
+    const valid = new Set(['red', '#3da9fc', 'rgb(1, 2, 3)']);
+    const supports = vi.fn((_prop: string, v: string) => valid.has(v));
+    vi.stubGlobal('CSS', { supports });
+    try {
+      expect(sanitizeCssColor('red')).toBe('red');
+      expect(sanitizeCssColor('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)');
+      expect(sanitizeCssColor('orang')).toBeUndefined();
+      expect(sanitizeCssColor('rgb(,,)')).toBeUndefined();
+      // The shape gate still runs first: injection never reaches CSS.supports.
+      supports.mockClear();
+      expect(sanitizeCssColor('red; background: url(x)')).toBeUndefined();
+      expect(supports).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

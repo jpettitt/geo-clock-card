@@ -12,6 +12,7 @@ import {
   clamp,
   num,
   validateLocale,
+  sanitizeTimeFormat,
   parseFrozenNow,
   sanitizeCssColor,
   sanitizeImageryBase,
@@ -30,6 +31,14 @@ import {
   type IanaPolygon,
 } from './timezones-iana.js';
 import { dayImageForDate } from './day-image.js';
+import {
+  dateTimeFormat,
+  hourCycleOpts,
+  resolveHourCycle,
+  supportedTimeZone,
+  type HourCycle,
+} from './intl.js';
+import { hassChangeAffects } from './hass-change.js';
 import type {
   GeoClockCardConfig,
   HassLike,
@@ -145,6 +154,13 @@ export class GeoClockCard extends LitElement {
   private tzData: Awaited<ReturnType<typeof loadTimezones>> | null = null;
   private tzIanaData: Awaited<ReturnType<typeof loadIanaTimezones>> | null = null;
   private ianaTzCache = new Map<string, string | null>();
+  /** URL of the in-flight IANA load. maybeLoadIanaTimezones runs from
+   *  setConfig, connectedCallback and every relevant hass change; this
+   *  keeps one load from collecting a then() (and a tz-ready event) per
+   *  call. */
+  private tzIanaLoadingUrl: string | null = null;
+  /** Entity IDs render() reads from hass.states; see shouldUpdate. */
+  private watchedEntities: string[] = [];
   @state() private hoveredIana: IanaPolygon | null = null;
   @state() private hoveredOffset: TzPolygon | null = null;
   @state() private hoveredMarker: ResolvedMarker | null = null;
@@ -189,7 +205,9 @@ export class GeoClockCard extends LitElement {
       background: var(--ha-card-background, var(--card-background-color, #111));
       border-radius: var(--ha-card-border-radius, 12px);
       overflow: hidden;
-      color: var(--primary-text-color, #fff);
+      /* Not the theme's text color: all text sits on the dark map or a
+         dark popup, so a light theme's dark text was unreadable. */
+      color: #fff;
       --geo-tz-bg: rgba(8, 14, 28, 0.85);
       --geo-tz-hour: #d8e2f0;
       --geo-tz-noon: #ffd866;
@@ -467,7 +485,7 @@ export class GeoClockCard extends LitElement {
       top: 0;
       pointer-events: none;
       background: rgba(8, 14, 28, 0.92);
-      color: var(--primary-text-color, #fff);
+      color: #fff;
       border-radius: 8px;
       padding: 8px 12px;
       font-family: var(--paper-font-headline_-_font-family, system-ui, sans-serif);
@@ -572,8 +590,17 @@ export class GeoClockCard extends LitElement {
       // (en_US) degrades to the browser default instead of throwing
       // RangeError inside render() on every tick.
       locale: validateLocale(config.locale || undefined),
+      timeFormat: sanitizeTimeFormat(config.timeFormat),
       frozenNow,
     };
+    const c = this.config;
+    this.watchedEntities = [
+      ...c.markers.map((m) => m.entity),
+      ...(c.center === 'entity' && c.centerEntity ? [c.centerEntity] : []),
+      ...(c.mainTimeSource === 'entity' && c.mainTimeEntity
+        ? [c.mainTimeEntity]
+        : []),
+    ];
     // Pin or release the clocks based on the frozen setting.
     const seed = frozenNow ?? new Date();
     this.displayNow = seed;
@@ -588,7 +615,23 @@ export class GeoClockCard extends LitElement {
     this.maybeLoadIanaTimezones();
   }
 
+  protected override shouldUpdate(changed: PropertyValues<this>): boolean {
+    // Only a hass-only change is skippable. Ticks, hover and the bare
+    // requestUpdate() from the async data loads (empty map) render.
+    if (changed.size !== 1 || !changed.has('hass')) return true;
+    return hassChangeAffects(
+      changed.get('hass'),
+      this.hass,
+      this.watchedEntities,
+    );
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
+    // HA calls setConfig before assigning hass, so whether the home
+    // clock needs the polygon lookup is only knowable from here.
+    if (changed.has('hass') && this.tzIanaData === null) {
+      this.maybeLoadIanaTimezones();
+    }
     if (!changed.has('previewNow')) return;
     // A frozen config (`now:` in YAML) outranks the preview — the
     // timer is already stopped and render ignores previewNow.
@@ -742,9 +785,12 @@ export class GeoClockCard extends LitElement {
     // only when none of these apply.
     const needForMarkers = this.config.markers.length > 0;
     const needForEntityClock = this.config.mainTimeSource === 'entity';
+    // Undecidable until hass arrives — willUpdate re-runs this then.
     const needForHomeClock =
-      this.config.mainTimeSource === 'home' &&
-      typeof this.hass?.config?.time_zone !== 'string';
+      this.hass !== undefined &&
+      (this.config.mainTimeSource === 'home' ||
+        (this.config.showHomeMarker && this.config.showHomeMarkerLabel)) &&
+      typeof this.hass.config?.time_zone !== 'string';
     if (
       !this.config.showTimezoneBoundaries &&
       !needForMarkers &&
@@ -754,8 +800,11 @@ export class GeoClockCard extends LitElement {
       return;
     }
     const url = this.config.imageryBase + TZ_IANA_DATA;
+    if (this.tzIanaLoadingUrl === url) return;
+    this.tzIanaLoadingUrl = url;
     loadIanaTimezones(url)
       .then((data) => {
+        this.tzIanaLoadingUrl = null;
         this.tzIanaData = data;
         this.ianaTzCache.clear();
         this.requestUpdate();
@@ -769,6 +818,7 @@ export class GeoClockCard extends LitElement {
         );
       })
       .catch((err) => {
+        this.tzIanaLoadingUrl = null;
         // Same fallback as the offset layer: skip silently if the
         // file isn't there. The offset layer alone still works.
         console.warn(
@@ -866,11 +916,21 @@ export class GeoClockCard extends LitElement {
     const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
     let val = this.ianaTzCache.get(key);
     if (val === undefined) {
-      val = findIanaZoneForLatLon(this.tzIanaData, lat, lon);
+      const found = findIanaZoneForLatLon(this.tzIanaData, lat, lon);
+      val = found && supportedTimeZone(found);
       if (this.ianaTzCache.size >= 512) this.ianaTzCache.clear();
       this.ianaTzCache.set(key, val);
     }
     return val;
+  }
+
+  /** Forced hour cycle, or undefined to let the locale decide. Read
+   *  per render: hass.locale changes when the user edits their
+   *  profile, without a setConfig. */
+  private get hourCycle(): HourCycle | undefined {
+    return this.config
+      ? resolveHourCycle(this.config.timeFormat, this.hass?.locale?.time_format)
+      : undefined;
   }
 
   /**
@@ -891,7 +951,7 @@ export class GeoClockCard extends LitElement {
         // lookup. Only fall through to the polygon hit-test when the
         // attribute is missing (rare).
         const tz = this.hass?.config?.time_zone;
-        if (typeof tz === 'string' && tz) return tz;
+        if (typeof tz === 'string' && tz) return supportedTimeZone(tz) ?? undefined;
         const home = this.resolveHomeLatLon();
         if (home && this.tzIanaData) {
           return (
@@ -1161,7 +1221,8 @@ export class GeoClockCard extends LitElement {
     }
 
     const mainTz = this.resolveMainTimezone();
-    const localTime = formatLocalTime(displayNow, mainTz, this.config.locale);
+    const hc = this.hourCycle;
+    const localTime = formatLocalTime(displayNow, mainTz, this.config.locale, hc);
     const utcTime = formatUtcTime(displayNow);
     const dateStr = formatDate(displayNow, mainTz, this.config.locale);
     const markers = this.resolveMarkers();
@@ -1381,7 +1442,7 @@ export class GeoClockCard extends LitElement {
 
           ${showBand
             ? svg`
-                <g id="hour-band">${timezoneBand(mapNow, MAP_W, centerLon)}</g>
+                <g id="hour-band">${timezoneBand(mapNow, MAP_W, centerLon, hc === 'h23')}</g>
                 <use href="#hour-band" x="${-MAP_W}" pointer-events="none"/>
                 <use href="#hour-band" x="${MAP_W}" pointer-events="none"/>
               `
@@ -1593,11 +1654,12 @@ export class GeoClockCard extends LitElement {
       typeof this.hass.config.location_name === 'string'
         ? this.hass.config.location_name
         : 'Home';
+    const hc = this.hourCycle;
     const time = tz
-      ? formatMarkerTime(displayNow, tz, this.config.markerShowDay, this.config.locale)
+      ? formatMarkerTime(displayNow, tz, this.config.markerShowDay, this.config.locale, hc)
       : '';
     const timeCompact = tz
-      ? formatMarkerTime(displayNow, tz, false, this.config.locale)
+      ? formatMarkerTime(displayNow, tz, false, this.config.locale, hc)
       : '';
     return html`
       <div
@@ -1629,7 +1691,7 @@ export class GeoClockCard extends LitElement {
    *  independently of `mainTimeSource`. */
   private resolveHomeTimezone(): string | undefined {
     const tz = this.hass?.config?.time_zone;
-    if (typeof tz === 'string' && tz) return tz;
+    if (typeof tz === 'string' && tz) return supportedTimeZone(tz) ?? undefined;
     const home = this.resolveHomeLatLon();
     if (home && this.tzIanaData) {
       return (
@@ -1670,17 +1732,18 @@ export class GeoClockCard extends LitElement {
         : mode === 'auto'
           ? 'marker-text auto'
           : 'marker-text';
+    const hc = this.hourCycle;
     return markers.map((m) => {
       const { x, y } = latLonToPx(m.lat, m.lon, MAP_W, MAP_H, centerLon);
       const leftPct = (x / MAP_W) * 100;
       const topPct = ((y - yMin) / totalH) * 100;
       const time = m.tzid
-        ? formatMarkerTime(displayNow, m.tzid, this.config!.markerShowDay, this.config!.locale)
+        ? formatMarkerTime(displayNow, m.tzid, this.config!.markerShowDay, this.config!.locale, hc)
         : '';
       // Compact form drops the day suffix along with the name —
       // "4:49 PM", nothing else; the popup still has everything.
       const timeCompact = m.tzid
-        ? formatMarkerTime(displayNow, m.tzid, false, this.config!.locale)
+        ? formatMarkerTime(displayNow, m.tzid, false, this.config!.locale, hc)
         : '';
       const isActive = this.hoveredMarker?.entity === m.entity;
       // Day/night color when either is set (recolors live as the
@@ -1797,7 +1860,7 @@ export class GeoClockCard extends LitElement {
     if (this.hoveredMarker) {
       const m = this.hoveredMarker;
       if (m.tzid) {
-        const live = zoneNow(displayNow, m.tzid, this.config?.locale);
+        const live = zoneNow(displayNow, m.tzid, this.config?.locale, this.hourCycle);
         return html`
           <div class="tz-popup" style=${style}>
             <div class="tz-popup-time">${live.time}</div>
@@ -1820,7 +1883,16 @@ export class GeoClockCard extends LitElement {
     // polygon coverage.
     if (this.hoveredIana) {
       const z = this.hoveredIana;
-      const live = zoneNow(displayNow, z.tzid, this.config?.locale);
+      const tz = supportedTimeZone(z.tzid);
+      if (!tz) {
+        return html`
+          <div class="tz-popup" style=${style}>
+            <div class="tz-popup-city">${z.cityLabel}</div>
+            <div class="tz-popup-offset">${z.tzid}</div>
+          </div>
+        `;
+      }
+      const live = zoneNow(displayNow, tz, this.config?.locale, this.hourCycle);
       return html`
         <div class="tz-popup" style=${style}>
           <div class="tz-popup-time">${live.time}</div>
@@ -1833,7 +1905,7 @@ export class GeoClockCard extends LitElement {
     }
     if (this.hoveredOffset) {
       const z = this.hoveredOffset;
-      const live = atOffset(displayNow, z.offset, this.config?.locale);
+      const live = atOffset(displayNow, z.offset, this.config?.locale, this.hourCycle);
       return html`
         <div class="tz-popup" style=${style}>
           <div class="tz-popup-time">${live.time}</div>
@@ -1855,21 +1927,23 @@ export class GeoClockCard extends LitElement {
 /** Locale-formatted time + date at a numeric UTC offset. Used for
  *  the offset popup branch (open ocean / Antarctic strips that have
  *  no IANA tzid). We shift UTC by the offset and feed the shifted
- *  Date into Intl with `timeZone: 'UTC'` so the runtime locale
- *  decides 24-hour vs AM/PM but no further zone math is applied. */
+ *  Date into Intl with `timeZone: 'UTC'` so no further zone math is
+ *  applied. */
 function atOffset(
   now: Date,
   offsetHours: number,
   locale?: string,
+  hc?: HourCycle,
 ): { time: string; date: string } {
   const shifted = new Date(now.getTime() + offsetHours * 3_600_000);
-  const time = new Intl.DateTimeFormat(locale, {
+  const time = dateTimeFormat(locale, {
     timeZone: 'UTC',
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',
+    ...hourCycleOpts(hc),
   }).format(shifted);
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = dateTimeFormat(locale, {
     timeZone: 'UTC',
     weekday: 'short',
     month: 'short',
@@ -1930,13 +2004,15 @@ function formatMarkerTime(
   tz: string | undefined,
   withDay: boolean,
   locale?: string,
+  hc?: HourCycle,
 ): string {
   const opts: Intl.DateTimeFormatOptions = {
     hour: 'numeric',
     minute: '2-digit',
+    ...hourCycleOpts(hc),
     ...(tz ? { timeZone: tz } : {}),
   };
-  const time = new Intl.DateTimeFormat(locale, opts).format(d);
+  const time = dateTimeFormat(locale, opts).format(d);
   if (!withDay) return time;
   // Short weekday ("Wed" / "mié.") rather than long ("Wednesday")
   // — marker labels stay narrow enough to fit under the dot at
@@ -1946,21 +2022,27 @@ function formatMarkerTime(
     weekday: 'short',
     ...(tz ? { timeZone: tz } : {}),
   };
-  const day = new Intl.DateTimeFormat(locale, dayOpts).format(d);
+  const day = dateTimeFormat(locale, dayOpts).format(d);
   return `${time} ${day}`;
 }
 
-function formatLocalTime(d: Date, tz?: string, locale?: string): string {
+function formatLocalTime(
+  d: Date,
+  tz?: string,
+  locale?: string,
+  hc?: HourCycle,
+): string {
   // When a tz is supplied, the readout shows that zone's wall time
   // (DST-aware via Intl). Without one we fall through to the
   // browser's default zone — Pre-0.2.0 behavior.
-  return d.toLocaleTimeString(locale, {
+  return dateTimeFormat(locale, {
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',
     timeZoneName: 'short',
+    ...hourCycleOpts(hc),
     ...(tz ? { timeZone: tz } : {}),
-  });
+  }).format(d);
 }
 
 function formatUtcTime(d: Date): string {
@@ -1971,13 +2053,13 @@ function formatUtcTime(d: Date): string {
 }
 
 function formatDate(d: Date, tz?: string, locale?: string): string {
-  return d.toLocaleDateString(locale, {
+  return dateTimeFormat(locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     ...(tz ? { timeZone: tz } : {}),
-  });
+  }).format(d);
 }
 
 /** Trim and validate the raw marker config. Drops entries with no

@@ -1,0 +1,25 @@
+name: HACS validation
+
+# The checks the HACS/Marketplace catalog (hacs/default) requires.
+# On push the action checks the pushed ref, so a branch is checked before
+# it merges. No pull_request trigger: for a PR it checks the head repo, and
+# a fork has no topics and no issues, so every fork PR would fail.
+
+on:
+  push:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      # @main on purpose: every hacs/action tag runs the
+      # ghcr.io/hacs/action:main image, so a tag pins nothing.
+      - name: HACS validation
+        uses: hacs/action@main
+        with:
+          category: plugin

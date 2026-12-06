@@ -8,6 +8,8 @@
 // — the input that `Intl.DateTimeFormat({ timeZone })` needs to apply
 // the correct DST/standard offset for any given moment.
 
+import { hourCycleOpts, type HourCycle } from './intl.js';
+
 interface IanaFeatureCollection {
   type: 'FeatureCollection';
   features: Array<{
@@ -71,7 +73,22 @@ export function ianaToPolygons(
     let d = '';
     for (const polygon of polygons) {
       if (polygon.length === 0) continue;
-      d += ringToWrappedD(polygon[0], width, height, centerLon);
+      const outer = polygon[0];
+      d += ringToWrappedD(outer, width, height, centerLon);
+      // Holes are enclaves owned by another zone (Hopi inside Navajo,
+      // Sokh inside Kyrgyzstan). Emitting them wound opposite to the
+      // outer ring makes the default nonzero fill leave them unpainted,
+      // so hover there reaches the enclave's own path, not ours.
+      const outerSign = Math.sign(signedArea(outer));
+      for (let i = 1; i < polygon.length; i++) {
+        const hole = polygon[i];
+        d += ringToWrappedD(
+          Math.sign(signedArea(hole)) === outerSign ? [...hole].reverse() : hole,
+          width,
+          height,
+          centerLon,
+        );
+      }
     }
     if (!d) continue;
     out.push({
@@ -149,8 +166,8 @@ export function ringToWrappedD(
  *
  * Operates on the raw GeoJSON coordinates rather than projected pixels
  * so the result is independent of map centering. Uses a ray-casting
- * point-in-polygon test on the outer ring of each (multi)polygon and
- * returns the FIRST match — there is no ocean fallback. Callers wanting
+ * point-in-polygon test (inside the outer ring, outside every hole)
+ * and returns the FIRST match — there is no ocean fallback. Callers wanting
  * an offset fallback for points over open ocean should handle the
  * `null` return themselves.
  *
@@ -179,13 +196,29 @@ export function findIanaZoneForLatLon(
         : (f.geometry.coordinates as number[][][][]);
     for (const polygon of polygons) {
       if (polygon.length === 0) continue;
-      // GeoJSON ring 0 is the outer boundary; subsequent rings are
-      // holes. Holes are rare in TZ polygons and ignored here — the
-      // simplified dataset has no enclaves we'd accidentally claim.
-      if (pointInRing(polygon[0], normalizedLon, lat)) return f.properties.tzid;
+      // GeoJSON ring 0 is the outer boundary; the rest are holes. The
+      // dataset has 31 of them, each an enclave that another feature
+      // claims (Sokh/Vorukh, the Hopi Reservation), so a point in a
+      // hole must fall through to that feature.
+      if (
+        pointInRing(polygon[0], normalizedLon, lat) &&
+        !polygon.slice(1).some((hole) => pointInRing(hole, normalizedLon, lat))
+      ) {
+        return f.properties.tzid;
+      }
     }
   }
   return null;
+}
+
+/** Shoelace signed area of a `[lon, lat][]` ring; only the sign
+ *  (winding direction) is used. */
+function signedArea(ring: number[][]): number {
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    a += (ring[j][0] - ring[i][0]) * (ring[j][1] + ring[i][1]);
+  }
+  return a;
 }
 
 /** Standard ray-casting point-in-polygon, ring is `[lon, lat][]`. */
@@ -234,24 +267,29 @@ interface FormatterSet {
 
 const FORMATTER_CACHE = new Map<string, FormatterSet>();
 
-function formatters(tzid: string, locale?: string | string[]): FormatterSet {
+function formatters(
+  tzid: string,
+  locale?: string | string[],
+  hourCycle?: HourCycle,
+): FormatterSet {
   // Cache key includes the locale so a user changing UI language
   // gets fresh formatters. `undefined` is encoded as the empty
   // string so the cache stays a plain Map.
   const key = `${tzid}|${
     Array.isArray(locale) ? locale.join(',') : locale ?? ''
-  }`;
+  }|${hourCycle ?? ''}`;
   let f = FORMATTER_CACHE.get(key);
   if (!f) {
     // `undefined` → Intl uses navigator.language (or runtime default
-    // in Node). `hour12` left unspecified on purpose so the locale
-    // decides 24-hour vs AM/PM.
+    // in Node). Without a `hourCycle` the locale decides 24-hour vs
+    // AM/PM.
     f = {
       time: new Intl.DateTimeFormat(locale, {
         timeZone: tzid,
         hour: 'numeric',
         minute: '2-digit',
         second: '2-digit',
+        ...hourCycleOpts(hourCycle),
       }),
       date: new Intl.DateTimeFormat(locale, {
         timeZone: tzid,
@@ -284,8 +322,9 @@ export function zoneNow(
   now: Date,
   tzid: string,
   locale?: string | string[],
+  hourCycle?: HourCycle,
 ): ZoneNow {
-  const f = formatters(tzid, locale);
+  const f = formatters(tzid, locale, hourCycle);
   const get = (
     parts: Intl.DateTimeFormatPart[],
     type: string,
