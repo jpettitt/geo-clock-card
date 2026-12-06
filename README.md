@@ -104,22 +104,45 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
 
 ## Install
 
-### HACS (recommended)
+### Marketplace (Home Assistant 2026.11 and later)
 
-[![Add Repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpettitt&repository=geo-clock-card&category=plugin)
+[![Open in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpettitt&repository=geo-clock-card&category=plugin)
 
-1. Click the badge above (it deep-links to your HA instance) — or
-   manually go HACS → ⋮ → **Custom repositories** → add
-   `https://github.com/jpettitt/geo-clock-card`, category **Lovelace**.
-2. Install **Geo Clock Card** from HACS.
-3. Refresh the browser. HACS adds the resource for you; otherwise:
-   Settings → Dashboards → ⋮ → **Resources** → add
-   `/hacsfiles/geo-clock-card/geo-clock-card.js` as a **JavaScript Module**.
+1. Select the button above. Or go to **Settings** > **Marketplace**, select
+   **Add from link**, enter `https://github.com/jpettitt/geo-clock-card` under
+   **GitHub link**, and select **Add**. If you must select a type, select
+   **Dashboard**.
+2. Select **Install**, then select **Install** again.
+3. Reload your browser.
 4. Add a card to your dashboard:
 
    ```yaml
    type: custom:geo-clock-card
    ```
+
+### HACS (Home Assistant 2026.10 and earlier)
+
+1. Select the button in the Marketplace section. It also opens HACS. Or go
+   to HACS > ⋮ > **Custom repositories**, add
+   `https://github.com/jpettitt/geo-clock-card`, and select the type
+   **Dashboard**.
+2. Download **Geo Clock Card** from HACS.
+3. Reload your browser.
+4. Add the card as in step 4 of the Marketplace section.
+
+### Resources in YAML
+
+If you manage dashboard resources in YAML, the Marketplace and HACS can't add
+the resource. Add it to your `resources:` list yourself. Change the `?v=`
+value after each update, because browsers keep files from `/local` for up to
+31 days:
+
+```yaml
+lovelace:
+  resources:
+    - url: /local/community/geo-clock-card/geo-clock-card.js?v=0.4.0
+      type: module
+```
 
 ### Manual
 

@@ -31,8 +31,11 @@
       in charge, so default output is unchanged). HA visual editor
       select; web/extension Customize panel "Time" select + `time=`
       URL param. Extension needs a rebuild + store upload to get it.
-- [ ] README install section for the HA Marketplace (draft in
-      `.dev/marketplace-changes.md`) before the final release.
+- [x] README install section for the HA Marketplace (2026.11+), HACS
+      (2026.10 and earlier) and resources managed in YAML.
+- [x] HACS validation workflow (`.github/workflows/hacs.yml`): every
+      push, nightly, and by hand. No `pull_request` trigger, because a
+      fork PR is checked against the fork.
 
 ## v0.3.0
 
