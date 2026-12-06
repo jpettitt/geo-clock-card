@@ -7,7 +7,9 @@
 
 - [x] Beta `v0.4.0-beta1` (from `issue-13-24h-clock`).
 - [x] Beta `v0.4.0-beta2` (editor and light-theme fixes).
-- [ ] Final 0.4.0.
+- [x] Final 0.4.0.
+- [ ] Ask for inclusion in the default catalog (hacs/default PR, `plugin`
+      list) once 0.4.0 is released and `hacs.yml` passes on `main`.
 - [x] Visual editor: every field is `ha-selector` (or native). HA removed
       `ha-textfield` (2026.5: 8 fields drew blank) and `ha-formfield`
       (2026.11: switches lost their labels). Checked in HA 2026.12.0 and
