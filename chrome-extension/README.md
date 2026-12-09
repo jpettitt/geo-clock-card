@@ -33,7 +33,8 @@ directory (~15 MB). It is generated and git-ignored; the source lives in
 - Click **⚙ Customize** (top-right) to set the center (sun / fixed
   longitude / your location), add markers by place name or your current
   location, pick day/night marker colors and a locale, and toggle the
-  hour band, timezone hover, and UTC line.
+  hour band, timezone hover, UTC line, and the Sun and Moon markers
+  (off by default).
 - Settings are saved in the browser and restored on every new tab.
 
 ## Permissions

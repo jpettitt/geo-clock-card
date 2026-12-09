@@ -71,6 +71,8 @@
     <label><input id="regions" type="checkbox" checked> TZ offset bands (lines)</label>
     <label><input id="homemarker" type="checkbox"> home marker</label>
     <label><input id="homemarkerlabel" type="checkbox"> home marker label + time</label>
+    <label><input id="sunmarker" type="checkbox"> sun</label>
+    <label><input id="moonmarker" type="checkbox"> moon</label>
     <label><input id="markers" type="checkbox"> sample markers (London, Tokyo)</label>
     <label>marker labels:
       <select id="markerLabelMode">
@@ -132,6 +134,8 @@
     const centerLongitude = document.getElementById('centerLongitude');
     const homemarker = document.getElementById('homemarker');
     const homemarkerlabel = document.getElementById('homemarkerlabel');
+    const sunmarker = document.getElementById('sunmarker');
+    const moonmarker = document.getElementById('moonmarker');
     const markersEl = document.getElementById('markers');
     const markerLabelMode = document.getElementById('markerLabelMode');
     const markerShowDayEl = document.getElementById('markerShowDay');
@@ -188,6 +192,8 @@
         centerLongitude: Number(centerLongitude.value),
         showHomeMarker: homemarker.checked,
         showHomeMarkerLabel: homemarkerlabel.checked,
+        showSunMarker: sunmarker.checked,
+        showMoonMarker: moonmarker.checked,
         markerLabelMode: markerLabelMode.value,
         markerShowDay: markerShowDayEl.checked,
         markerColor: markerColor.value,
@@ -297,6 +303,8 @@
     centerLongitude.addEventListener('input', rebuild);
     homemarker.addEventListener('change', rebuild);
     homemarkerlabel.addEventListener('change', rebuild);
+    sunmarker.addEventListener('change', rebuild);
+    moonmarker.addEventListener('change', rebuild);
     markersEl.addEventListener('change', rebuild);
     markerLabelMode.addEventListener('change', rebuild);
     markerShowDayEl.addEventListener('change', rebuild);

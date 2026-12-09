@@ -50,10 +50,25 @@ const DEFAULTS = {
   time: 'auto', // 'auto' | '12' | '24'; auto = the locale decides
   markerDay: DEF_MARKER_DAY, // global day-side marker color
   markerNight: DEF_MARKER_NIGHT, // global night-side marker color
+  sun: false, // Sun glyph at the subsolar point
+  moon: false, // Moon glyph (with phase) at the sublunar point
   // [{ label, lat, lon, dayColor?, nightColor? }] — per-marker
   // day/night are optional overrides; absent = inherit the globals.
   markers: [],
 };
+
+// The host's defaults: DEFAULTS plus opts.defaults from initWebConfig.
+// Only sun/moon can differ per host (geoclock.world turns both on; the
+// extension and other embedders keep them off). The URL codec and
+// stored-config loader compare against these, so a fresh visit keeps a
+// clean URL on every host.
+let hostDefaults = DEFAULTS;
+function setHostDefaults(over = {}) {
+  hostDefaults = { ...DEFAULTS };
+  for (const k of ['sun', 'moon']) {
+    if (typeof over[k] === 'boolean') hostDefaults[k] = over[k];
+  }
+}
 
 // Probe Intl once instead of trusting the tag: locales arrive from
 // hand-typed input, URLs, and stored blobs, and the card discards
@@ -99,6 +114,7 @@ const approxLonFromClock = () =>
 //
 //   center=lon&lon=-119      center mode + longitude
 //   band=0  tz=0  utc=0       toggle a layer OFF (default is on)
+//   sun=0|1  moon=0|1         Sun / Moon glyph (default is per host)
 //   marker=Label~lat~lon[~#rrggbb]   repeatable, one per marker
 // ---------------------------------------------------------------
 
@@ -176,7 +192,7 @@ function paramSource() {
 
 function configFromUrl(src = paramSource()) {
   const p = new URLSearchParams(src);
-  const cfg = { ...DEFAULTS, markers: [] };
+  const cfg = { ...hostDefaults, markers: [] };
   const c = p.get('center');
   if (c === 'lon' || c === 'me') cfg.center = c;
   const lon = parseFloat(p.get('lon'));
@@ -189,11 +205,17 @@ function configFromUrl(src = paramSource()) {
   if (isTimeFormat(p.get('time'))) cfg.time = p.get('time');
   if (isHex(p.get('mday') || '')) cfg.markerDay = p.get('mday');
   if (isHex(p.get('mnight') || '')) cfg.markerNight = p.get('mnight');
+  for (const k of ['sun', 'moon']) {
+    const v = p.get(k);
+    if (v === '0' || v === '1') cfg[k] = v === '1';
+  }
   cfg.markers = p.getAll('marker').map(parseMarker).filter(Boolean);
   return cfg;
 }
 
-function urlFromConfig(cfg) {
+// `explicit`: always write sun/moon, for a link that opens on another
+// host, whose defaults for them can differ from this one's.
+function urlFromConfig(cfg, explicit = false) {
   const p = new URLSearchParams();
   if (cfg.center === 'lon') {
     p.set('center', 'lon');
@@ -210,6 +232,9 @@ function urlFromConfig(cfg) {
   if (cfg.time !== 'auto') p.set('time', cfg.time);
   if (cfg.markerDay !== DEF_MARKER_DAY) p.set('mday', cfg.markerDay);
   if (cfg.markerNight !== DEF_MARKER_NIGHT) p.set('mnight', cfg.markerNight);
+  for (const k of ['sun', 'moon']) {
+    if (explicit || cfg[k] !== hostDefaults[k]) p.set(k, cfg[k] ? '1' : '0');
+  }
   for (const m of cfg.markers) p.append('marker', markerToStr(m));
   const qs = p.toString();
   // Always pathname (drop any legacy query string) + hash fragment.
@@ -229,6 +254,8 @@ function hasUrlConfig(src = paramSource()) {
     p.has('time') ||
     p.has('mday') ||
     p.has('mnight') ||
+    p.has('sun') ||
+    p.has('moon') ||
     p.has('marker')
   );
 }
@@ -260,6 +287,8 @@ function cardConfigFromWeb(cfg) {
     showTimezoneRegions: cfg.band,
     showTimezoneBoundaries: cfg.tz,
     showUTC: cfg.utc,
+    showSunMarker: cfg.sun,
+    showMoonMarker: cfg.moon,
     // Global day/night marker colors — always set from this panel,
     // which turns on the card's day/night mode for every marker.
     markerDayColor: cfg.markerDay,
@@ -334,6 +363,10 @@ function loadStored() {
       markerNight: isHex(parsed.markerNight)
         ? parsed.markerNight
         : DEF_MARKER_NIGHT,
+      // Absent in configs saved before the Sun/Moon toggles existed:
+      // those users get this host's default.
+      sun: typeof parsed.sun === 'boolean' ? parsed.sun : hostDefaults.sun,
+      moon: typeof parsed.moon === 'boolean' ? parsed.moon : hostDefaults.moon,
       markers: Array.isArray(parsed.markers)
         ? parsed.markers
             // Keep auto ("my location") markers, or fixed markers
@@ -613,11 +646,12 @@ function el(tag, attrs = {}, ...kids) {
 export function initWebConfig(card, opts = {}) {
   injectStyles();
   const offline = opts.offline === true;
+  setHostDefaults(opts.defaults);
 
   // Initial config precedence: URL > localStorage > defaults.
   let cfg = hasUrlConfig()
     ? configFromUrl()
-    : loadStored() || { ...DEFAULTS, markers: [] };
+    : loadStored() || { ...hostDefaults, markers: [] };
   const converted = offline && (cfg.center === 'me' || cfg.markers.some((m) => m.auto));
   if (offline) {
     if (cfg.center === 'me') {
@@ -970,7 +1004,7 @@ export function initWebConfig(card, opts = {}) {
       // Share links must point at the public site even when the panel
       // runs on an origin nobody else can open (chrome-extension://
       // new tab) — opts.shareBase supplies the public URL there.
-      const rel = urlFromConfig(cfg);
+      const rel = urlFromConfig(cfg, !!opts.shareBase);
       const hash = rel.includes('#') ? rel.slice(rel.indexOf('#')) : '';
       const link = opts.shareBase
         ? opts.shareBase + hash
@@ -1003,7 +1037,7 @@ export function initWebConfig(card, opts = {}) {
     type: 'button',
     text: 'Reset',
     onclick: () => {
-      cfg = { ...DEFAULTS, markers: [] };
+      cfg = { ...hostDefaults, markers: [] };
       centerSel.value = 'sun';
       lonRow.style.display = 'none';
       lonInput.value = '0';
@@ -1023,6 +1057,8 @@ export function initWebConfig(card, opts = {}) {
   const bandRow = mkToggle('band', 'Hour & zone bands');
   const tzRow = mkToggle('tz', 'Time-zone hover');
   const utcRow = mkToggle('utc', 'UTC line');
+  const sunRow = mkToggle('sun', 'Sun position');
+  const moonRow = mkToggle('moon', 'Moon position & phase');
   // Checked = shown, matching the other display toggles; the row
   // exists only on hosts that actually have a banner.
   const bannerRow = opts.bannerEl ? mkToggle('banner', 'Top banner') : null;
@@ -1030,6 +1066,8 @@ export function initWebConfig(card, opts = {}) {
     bandRow.querySelector('input').checked = cfg.band;
     tzRow.querySelector('input').checked = cfg.tz;
     utcRow.querySelector('input').checked = cfg.utc;
+    sunRow.querySelector('input').checked = cfg.sun;
+    moonRow.querySelector('input').checked = cfg.moon;
     if (bannerRow) bannerRow.querySelector('input').checked = cfg.banner;
   };
 
@@ -1134,6 +1172,8 @@ export function initWebConfig(card, opts = {}) {
       bandRow,
       tzRow,
       utcRow,
+      sunRow,
+      moonRow,
       bannerRow, // null on hosts without a banner — el() skips it
       localeRow,
       localeErr,

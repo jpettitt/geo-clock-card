@@ -395,7 +395,7 @@
     // same versioned prefix. No manual imageryBase needed.
     // Must match package.json#version — CI enforces this so the
     // site can't silently keep serving an old bundle after a bump.
-    const ASSET_BASE = '/v0.4.0';
+    const ASSET_BASE = '/v0.5.0-beta1';
 
     const stage = document.getElementById('stage');
 
@@ -417,6 +417,9 @@
       // keeps the card + URL in sync as the user edits.
       const webApi = initWebConfig(card, {
         bannerEl: document.querySelector('header'),
+        // On here only: the extension and other embedders auto-update,
+        // so they keep the module's default (off).
+        defaults: { sun: true, moon: true },
       });
       // Meeting planner strip below the map — needs the panel's
       // marker/remember API and the bundle's scoring exports.

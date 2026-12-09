@@ -35,6 +35,11 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
   composites (start + mid of each month, sampled from NASA SVS daily frames)
   swap automatically through the year so vegetation and snow cover follow
   the seasons.
+- **Sun and Moon** (optional) — the Sun where it is overhead, and the
+  Moon where it is overhead, at its current phase. The lit side of the
+  Moon faces the Sun. The Moon image is NASA's. In Home Assistant, this
+  comes in 0.5.0, which is in beta now. To install it, see the
+  [0.5.0-beta1 release notes](https://github.com/jpettitt/geo-clock-card/releases/tag/v0.5.0-beta1).
 - **Twilight glow** — warm sunrise/sunset rim along the terminator, screen-
   blended over the day side.
 - **Hour band** — 25 column meridians at every 15° of longitude, with the
@@ -186,6 +191,8 @@ centerLongitude: -119       # required when center: longitude. -180..180.
 centerEntity: zone.home     # required when center: entity. Must expose a longitude attribute.
 showHomeMarker: false       # render a dot at hass.config.latitude/longitude
 showHomeMarkerLabel: false  # also show home name + current local time under the dot
+showSunMarker: false        # show the Sun where it is overhead (the subsolar point)
+showMoonMarker: false       # show the Moon where it is overhead, with its phase
 
 # Imagery + atmosphere (under "Advanced visual settings" in the editor)
 dayBrightness: 1.15         # CSS brightness() on the day layer (0.5..2.0)
@@ -301,6 +308,7 @@ card, or in a theme when you want every dashboard's geo-clock to match.
 | --- | --- | --- |
 | Day (Blue Marble) | NASA SVS dataset 3523, daily frames interpolating monthly Blue Marble Next Generation composites | 2048 × 1024 JPEG, 24 frames (start + mid of each month) |
 | Night (Black Marble) | NASA "Earth at Night" 2012 composite | 2048 × 1024 JPEG |
+| Moon marker | NASA's Scientific Visualization Studio, [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (2019 LRO color map), drawn as the near side by `scripts/make-moon-texture.py` | 96 × 96 JPEG, inline in the bundle |
 | Time-zone offsets | Generated as 25 × 15° rectangle bands | 8 KB GeoJSON |
 | Time-zone IANA | [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder) 2026b, simplified to 1% retention | ~960 KB GeoJSON |
 
@@ -323,6 +331,7 @@ center mode, time-scrubbing with solstice/equinox presets, etc.
 ## How the pieces fit together
 
 - [`src/sun.ts`](src/sun.ts) — subsolar point + sun-elevation math (USNO low-precision formulas).
+- [`src/moon.ts`](src/moon.ts) — sublunar point (Astronomical Almanac low-precision formulas), phase, and the shape of the moon marker. Tested against JPL Horizons data in [`test/fixtures/horizons/`](test/fixtures/horizons/).
 - [`src/terminator.ts`](src/terminator.ts) — terminator polygon and curve, parameterized by center longitude.
 - [`src/projection.ts`](src/projection.ts) — equirectangular projection with arbitrary center.
 - [`src/timezones.ts`](src/timezones.ts) — offset overlay (25 rectangle bands + popup data).
@@ -339,7 +348,8 @@ The original design notes are in [`DESIGN.md`](DESIGN.md).
 ## License
 
 MIT for the code. NASA imagery is public domain. timezone-boundary-builder
-data is ODbL.
+data is ODbL. The sun marker is the `white-balance-sunny` icon from
+[Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0).
 
 Geochron® is a registered trademark of Geochron Enterprises Inc.; this
 project is not affiliated with or endorsed by them.

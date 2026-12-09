@@ -1,5 +1,34 @@
 # TODO
 
+## v0.5.0
+
+- [x] Sun and Moon markers (issue #17): `showSunMarker` and
+      `showMoonMarker`, both off by default. The sun is
+      `mdi:white-balance-sunny` at the subsolar point. The moon is the
+      near side from NASA's CGI Moon Kit (a 3 KB JPEG inline in the
+      bundle, made by `scripts/make-moon-texture.py`) at the sublunar
+      point, with a see-through shadow on the side away from the Sun.
+      Moon position and lit fraction agree with JPL Horizons to 0.25°
+      and 0.01 (`test/fixtures/horizons/`). A glyph on the map edge is
+      drawn at both edges. With both off, the card's pixels match
+      0.4.0, and so does its DOM, except one wrapper around markers.
+- [x] Fix: where a page makes the map fill a screen of another
+      shape (`wallpaper.html`), the home marker and location markers
+      were up to ~80 px off their map points. Markers, Sun and Moon
+      now sit in one layer that has the svg's map box.
+- [x] Sun and Moon toggles in the Customize panel: on by default on
+      geoclock.world, off in the Chrome extension (`sun=0|1`,
+      `moon=0|1` in the URL). Share links from the extension always
+      include both.
+- [ ] Mac app: Sun and Moon toggles (global and per display, off by
+      default), after the card commit and a WebAssets re-sync.
+- [x] Beta `v0.5.0-beta1`, merged to `main` so geoclock.world
+      deploys it at `/v0.5.0-beta1/`.
+- [ ] Chrome extension 0.5.0 to the store (also brings the 0.4.0
+      24-hour option).
+- [ ] Final 0.5.0: remove the beta note from the README "What it
+      does" list.
+
 ## v0.4.0
 
 0.3.0 shipped to geoclock.world only (never tagged for HACS); its
@@ -8,8 +37,14 @@
 - [x] Beta `v0.4.0-beta1` (from `issue-13-24h-clock`).
 - [x] Beta `v0.4.0-beta2` (editor and light-theme fixes).
 - [x] Final 0.4.0.
-- [ ] Ask for inclusion in the default catalog (hacs/default PR, `plugin`
-      list) once 0.4.0 is released and `hacs.yml` passes on `main`.
+- [ ] Default catalog: hacs/default PR 15737 (opened 2026-12-06) adds
+      the repo to the `plugin` list. When it merges, change the README
+      `HACS-Custom` badge.
+- [ ] Chrome extension: rebuild from 0.4.0 (24-hour option) and upload
+      to the store.
+- [ ] README Configuration: the `dayBrightness` (0.5..2.0) and
+      `nightContrast` (0.5..3.0) ranges disagree with the card and the
+      editor, which accept 0–5.
 - [x] Visual editor: every field is `ha-selector` (or native). HA removed
       `ha-textfield` (2026.5: 8 fields drew blank) and `ha-formfield`
       (2026.11: switches lost their labels). Checked in HA 2026.12.0 and
