@@ -31,6 +31,8 @@ Cloudflare R2 bucket bound to the custom domain.
   panel DOM). Imported by `index.html`, the Chrome extension, and the
   community Windows app, which enables the opt-in `offline` mode for
   manual coordinates without live location, place search, or share links.
+  The Sun and Moon markers are off unless the host passes
+  `defaults: { sun: true, moon: true }`; `index.html` does.
   `initWebConfig()` returns a small read-only API
   (`getMarkers` / `isRemembered` / `subscribe`) consumed by the
   planner module below.

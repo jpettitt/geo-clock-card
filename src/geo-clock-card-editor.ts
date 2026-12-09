@@ -597,6 +597,16 @@ export class GeoClockCardEditor extends LitElement {
           'Show hover popup (live time at the pointed-to zone)',
           c.showTimezonePopup ?? true,
         )}
+        ${this.renderSwitch(
+          'showSunMarker',
+          'Show the Sun where it is overhead',
+          c.showSunMarker ?? false,
+        )}
+        ${this.renderSwitch(
+          'showMoonMarker',
+          'Show the Moon where it is overhead, with its phase',
+          c.showMoonMarker ?? false,
+        )}
         <div class="native-select">
           <label for="geo-time-format">Time format</label>
           <select

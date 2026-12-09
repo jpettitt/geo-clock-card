@@ -133,6 +133,12 @@ export interface GeoClockCardConfig {
    *  current local time at the HA-configured zone underneath it.
    *  Default false. Ignored when `showHomeMarker` is false. */
   showHomeMarkerLabel?: boolean;
+  /** Draw the Sun at the subsolar point (where it is overhead).
+   *  Default false. */
+  showSunMarker?: boolean;
+  /** Draw the Moon at the sublunar point, at its current phase with
+   *  the lit side toward the Sun. Default false. */
+  showMoonMarker?: boolean;
   /** Freeze the clock at a specific moment (ISO 8601 string, ms epoch
    *  number, or Date). When set, the card stops ticking and displays
    *  this exact time — useful for previewing equinoxes / solstices /
@@ -246,6 +252,8 @@ export interface ResolvedConfig {
   centerEntity?: string;
   showHomeMarker: boolean;
   showHomeMarkerLabel: boolean;
+  showSunMarker: boolean;
+  showMoonMarker: boolean;
   markers: MarkerConfig[];
   markerLabelMode: MarkerLabelMode;
   /** Card-level default marker color. `undefined` means "let the

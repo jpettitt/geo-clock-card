@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { subsolarPoint, sunElevation } from '../src/sun.js';
+import { horizonsEpochs, separationDeg } from './horizons.js';
 
 // Tolerances reflect the ~0.01° accuracy of the low-precision formulas;
 // we test to a looser ~0.3° because the well-known reference values for
@@ -52,6 +53,15 @@ describe('subsolarPoint', () => {
       const sub = subsolarPoint(new Date(Date.UTC(2024, 5, 21, h, 0, 0)));
       expect(sub.lon).toBeGreaterThanOrEqual(-180);
       expect(sub.lon).toBeLessThanOrEqual(180);
+    }
+  });
+});
+
+describe('subsolarPoint against JPL Horizons', () => {
+  it('is within 0.05° of Horizons, 2000–2038', () => {
+    for (const e of horizonsEpochs()) {
+      const sep = separationDeg(subsolarPoint(e.date), e.sun);
+      expect(sep, e.date.toISOString()).toBeLessThan(0.05);
     }
   });
 });

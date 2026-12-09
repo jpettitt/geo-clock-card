@@ -18,6 +18,15 @@ import {
   sanitizeImageryBase,
 } from './config-utils.js';
 import { subsolarPoint, type SubsolarPoint } from './sun.js';
+import {
+  sublunarPoint,
+  moonIllumination,
+  sunwardAngle,
+  drawnIllumination,
+  litPath,
+  type LatLon,
+} from './moon.js';
+import { MOON_TEXTURE } from './moon-texture.js';
 import { isDaylightAt, pickDayNightColor } from './marker-color.js';
 import { terminatorCurve } from './terminator.js';
 import { polygonToSvgPoints, latLonToPx } from './projection.js';
@@ -110,6 +119,46 @@ const MAP_UPDATE_INTERVAL_MS = HALF_PX_DEG_AT_4K / SUN_DEG_PER_MS;
 // becomes visible again.
 const HIDDEN_INTERVAL_MS = 30 * 60 * 1000;
 
+// A sun or moon glyph within this distance of a map edge also gets a copy
+// one map width away, which shows the part the edge cuts off. The glyphs
+// reach 13 px from their centre, so this covers cards down to 130 px wide.
+const SKY_EDGE = MAP_W / 10;
+
+// mdi:white-balance-sunny from Material Design Icons (Pictogrammers,
+// Apache 2.0): the same icon HA shows for the sun.
+const SUN_ICON =
+  'M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13';
+
+// The viewBox crops the icon's 1-unit margin, so at 24 px the ray tips
+// span the Moon's 24 px diameter.
+const SUN_GLYPH = html`<svg class="sun-glyph" viewBox="1 1 22 22" aria-hidden="true">
+  <path d="${SUN_ICON}" />
+</svg>`;
+
+/** The Moon photo with a see-through shadow on its unlit side. The mask
+ *  cuts the lit part out of the shadow; its soft edge is the blurred
+ *  terminator. `id` must be unique in the shadow root, because the edge
+ *  copy is a second glyph with its own defs. The rim is pale: a near-new
+ *  Moon is all shadow beside the Sun, often on dark day-side ocean, where
+ *  a dark rim disappears. */
+function moonGlyph(id: string, lit: string, angle: string): TemplateResult {
+  return html`<svg class="moon-glyph" viewBox="-12 -12 24 24" aria-hidden="true">
+    <defs>
+      <clipPath id="${id}-disc"><circle r="12" /></clipPath>
+      <filter id="${id}-soft" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="0.45" />
+      </filter>
+      <mask id="${id}-shade" maskUnits="userSpaceOnUse" x="-13" y="-13" width="26" height="26">
+        <rect x="-13" y="-13" width="26" height="26" fill="white" />
+        <path d="${lit}" transform="rotate(${angle})" fill="black" filter="url(#${id}-soft)" />
+      </mask>
+    </defs>
+    <image href="${MOON_TEXTURE}" x="-12" y="-12" width="24" height="24" clip-path="url(#${id}-disc)" />
+    <circle r="12" fill="rgba(4, 6, 16, 0.7)" mask="url(#${id}-shade)" />
+    <circle r="11.7" fill="none" stroke="rgba(255, 255, 255, 0.6)" stroke-width="0.8" />
+  </svg>`;
+}
+
 // HassLike is hoisted to types.ts so the editor can share the same
 // minimal shape — see types.ts for the field-by-field rationale.
 
@@ -200,8 +249,10 @@ export class GeoClockCard extends LitElement {
       /* Size container so marker-label CSS can respond to the
          CARD's rendered width (not the viewport — in HA a wide
          screen can hold a narrow column). inline-size containment
-         leaves height free to follow the map's aspect ratio. */
+         leaves height free to follow the map's aspect ratio. Named,
+         because .map-box is a nearer (size) container. */
       container-type: inline-size;
+      container-name: geo-card;
       background: var(--ha-card-background, var(--card-background-color, #111));
       border-radius: var(--ha-card-border-radius, 12px);
       overflow: hidden;
@@ -360,6 +411,75 @@ export class GeoClockCard extends LitElement {
       pointer-events: none;
       cursor: default;
     }
+    /* Overlays placed in map percent: Sun, Moon and markers. The box
+       fills the frame. The layer is the svg's map box, which is larger
+       than the frame where a page overrides the frame's aspect ratio
+       and the svg slices (wallpaper.html fills the screen), so the
+       overlays stay on their map points. Without container units the
+       layer is the frame, which is the map box in a normal card. The
+       box takes the markers' z-index, so the stacking is unchanged. */
+    .map-box {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .map-layer {
+      position: absolute;
+      inset: 0;
+    }
+    @supports (width: 1cqw) {
+      .map-box {
+        container-type: size;
+      }
+      .map-layer {
+        --geo-map-w: max(100cqw, 100cqh * var(--geo-frame-ar));
+        inset: auto;
+        width: var(--geo-map-w);
+        aspect-ratio: var(--geo-frame-ar);
+        left: calc(50cqw - var(--geo-map-w) / 2);
+        top: calc(50cqh - var(--geo-map-w) / var(--geo-frame-ar) / 2);
+      }
+    }
+    /* Sun and Moon glyphs. Under the location markers, and never take
+       the pointer, so the zone popup still works through them. The
+       layer clips a glyph at the map edge (its copy at the other edge
+       shows the rest). Each svg needs its size from a class: the bare
+       svg rule above stretches an svg to fill its parent, which is
+       0 x 0 here. */
+    .sky-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 2;
+    }
+    .sky-marker {
+      position: absolute;
+      width: 0;
+      height: 0;
+    }
+    .sky-marker svg {
+      position: absolute;
+      overflow: visible;
+    }
+    .sun-glyph {
+      width: 24px;
+      height: 24px;
+      left: -12px;
+      top: -12px;
+    }
+    .sun-glyph path {
+      fill: #ffd24d;
+      stroke: rgba(0, 0, 0, 0.7);
+      stroke-width: 1;
+      paint-order: stroke;
+    }
+    .moon-glyph {
+      width: 24px;
+      height: 24px;
+      left: -12px;
+      top: -12px;
+    }
     /* User-configured location markers. Rendered as HTML overlay
        (not SVG) so their dot, halo, and label keep a constant CSS
        pixel size regardless of the card's rendered width — SVG
@@ -464,7 +584,7 @@ export class GeoClockCard extends LitElement {
     .marker-text.compacted .time-compact {
       display: block;
     }
-    @container (max-width: 519px) {
+    @container geo-card (max-width: 519px) {
       .marker-text.auto .marker-label,
       .marker-text.auto .time-full {
         display: none;
@@ -567,6 +687,8 @@ export class GeoClockCard extends LitElement {
       centerEntity: config.centerEntity,
       showHomeMarker: config.showHomeMarker ?? false,
       showHomeMarkerLabel: config.showHomeMarkerLabel ?? false,
+      showSunMarker: config.showSunMarker ?? false,
+      showMoonMarker: config.showMoonMarker ?? false,
       markers: sanitizeMarkers(config.markers),
       markerLabelMode:
         config.markerLabelMode === 'hover' ||
@@ -1227,6 +1349,7 @@ export class GeoClockCard extends LitElement {
     const dateStr = formatDate(displayNow, mainTz, this.config.locale);
     const markers = this.resolveMarkers();
 
+    const showSky = this.config.showSunMarker || this.config.showMoonMarker;
     const showBand = this.config.showTimezoneBand;
     const yMin = showBand ? -BAND_H : 0;
     const totalH = showBand ? MAP_H + BAND_H : MAP_H;
@@ -1448,23 +1571,32 @@ export class GeoClockCard extends LitElement {
               `
             : ''}
         </svg>
-        ${this.config.showHomeMarker
-          ? this.renderHomeMarkerOverlay(
-              displayNow,
-              centerLon,
-              yMin,
-              totalH,
-            )
-          : ''}
-        ${markers.length > 0
-          ? this.renderMarkerOverlay(
-              markers,
-              displayNow,
-              centerLon,
-              yMin,
-              totalH,
-              sub,
-            )
+        ${showSky || this.config.showHomeMarker || markers.length > 0
+          ? html`<div class="map-box"><div class="map-layer">
+              ${showSky
+                ? html`<div class="sky-layer">
+                    ${this.renderSkyMarkers(mapNow, centerLon, yMin, totalH, sub)}
+                  </div>`
+                : ''}
+              ${this.config.showHomeMarker
+                ? this.renderHomeMarkerOverlay(
+                    displayNow,
+                    centerLon,
+                    yMin,
+                    totalH,
+                  )
+                : ''}
+              ${markers.length > 0
+                ? this.renderMarkerOverlay(
+                    markers,
+                    displayNow,
+                    centerLon,
+                    yMin,
+                    totalH,
+                    sub,
+                  )
+                : ''}
+            </div></div>`
           : ''}
         ${this.config.showClock
           ? html`<div class="readout">
@@ -1683,6 +1815,44 @@ export class GeoClockCard extends LitElement {
           : ''}
       </div>
     `;
+  }
+
+  /** The Sun at the subsolar point and the Moon at the sublunar point,
+   *  as HTML overlay like the markers, so the glyphs keep their pixel
+   *  size at any card width. Both follow mapNow, as the terminator does. */
+  private renderSkyMarkers(
+    mapNow: Date,
+    centerLon: number,
+    yMin: number,
+    totalH: number,
+    sun: SubsolarPoint,
+  ): TemplateResult[] {
+    const out: TemplateResult[] = [];
+    const place = (
+      p: LatLon,
+      kind: string,
+      glyph: (copy: number) => TemplateResult,
+    ): void => {
+      const { x, y } = latLonToPx(p.lat, p.lon, MAP_W, MAP_H, centerLon);
+      const topPct = ((y - yMin) / totalH) * 100;
+      const xs =
+        x < SKY_EDGE ? [x, x + MAP_W] : x > MAP_W - SKY_EDGE ? [x, x - MAP_W] : [x];
+      xs.forEach((cx, i) => {
+        out.push(html`<div
+          class="sky-marker ${kind}"
+          style="left: ${(cx / MAP_W) * 100}%; top: ${topPct}%;"
+        >${glyph(i)}</div>`);
+      });
+    };
+    // Moon first, so the Sun draws on top: near new moon the two overlap.
+    if (this.config?.showMoonMarker) {
+      const moon = sublunarPoint(mapNow);
+      const lit = litPath(12, drawnIllumination(moonIllumination(moon, sun)));
+      const angle = sunwardAngle(moon, sun).toFixed(1);
+      place(moon, 'moon', (i) => moonGlyph(`geo-moon-${i}`, lit, angle));
+    }
+    if (this.config?.showSunMarker) place(sun, 'sun', () => SUN_GLYPH);
+    return out;
   }
 
   /** Resolve the IANA tzid the HOME marker should use for its time
