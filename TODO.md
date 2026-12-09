@@ -22,7 +22,7 @@
       include both.
 - [ ] Mac app: Sun and Moon toggles (global and per display, off by
       default), after the card commit and a WebAssets re-sync.
-- [ ] Beta `v0.5.0-beta1`, merged to `main` so geoclock.world
+- [x] Beta `v0.5.0-beta1`, merged to `main` so geoclock.world
       deploys it at `/v0.5.0-beta1/`.
 - [ ] Chrome extension 0.5.0 to the store (also brings the 0.4.0
       24-hour option).
