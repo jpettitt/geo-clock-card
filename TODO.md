@@ -20,14 +20,20 @@
       geoclock.world, off in the Chrome extension (`sun=0|1`,
       `moon=0|1` in the URL). Share links from the extension always
       include both.
-- [ ] Mac app: Sun and Moon toggles (global and per display, off by
-      default), after the card commit and a WebAssets re-sync.
+- [x] Mac app: Sun and Moon toggles (global and per display, off by
+      default): Mac v0.4.0-alpha, with card 0.5.0-beta1.
 - [x] Beta `v0.5.0-beta1`, merged to `main` so geoclock.world
       deploys it at `/v0.5.0-beta1/`.
 - [ ] Chrome extension 0.5.0 to the store (also brings the 0.4.0
       24-hour option).
 - [ ] Final 0.5.0: remove the beta note from the README "What it
       does" list.
+- [ ] Editor nit: the popup needs the hover layer, so
+      `showTimezonePopup` alone shows nothing. When the user turns on
+      "Show hover popup", also turn on "Show time-zone hover layer".
+      Do it in the editor only: the card can't imply it, because the
+      popup defaults to on and would turn the layer back on for
+      everyone who turned it off.
 
 ## v0.4.0
 
