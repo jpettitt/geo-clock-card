@@ -155,16 +155,17 @@
     /* Map is full-bleed: spans the entire viewport width so the
        imagery has the most pixel area to work with. The header, copy,
        and footer stay padded but unconstrained.
-       Aspect ratio MUST match the rendered card exactly: viewBox is
-       2048 × (1024 + 44 hour band) = 2048 × 1068. Anything wider and
-       the card overflows .stage's box and the bottom (date readout
-       + a strip of map) gets clipped by the overflow:hidden. */
+       Aspect ratio MUST match the rendered card exactly, or the card
+       is clipped (stage too short) or leaves a black strip (band off,
+       stage too tall). --geo-frame-ar is mirrored from the card by
+       the script below; the fallback is the band-on viewBox,
+       2048 × (1024 + 44 hour band). */
     .stage {
       position: relative;
       width: 100%;
       background: #000;
       overflow: hidden;
-      aspect-ratio: 2048 / 1068;
+      aspect-ratio: var(--geo-frame-ar, 2048 / 1068);
     }
     geo-clock-card { display: block; }
 
@@ -212,11 +213,7 @@
 
     /* Native fullscreen path: .stage is sized by the browser to
        100vw × 100vh, so we drop our own aspect-ratio and flex-center
-       the card. setCardFullBleed() (script below) letterboxes the
-       card's shadow .frame to fit the viewport while keeping the
-       viewBox aspect ratio; geo-clock-card{width:auto} lets the host
-       shrink-wrap that frame so the flex centering puts the black
-       bars symmetrically on the short axis. */
+       the card. */
     .stage:fullscreen,
     .stage:-webkit-full-screen {
       aspect-ratio: auto;
@@ -224,9 +221,14 @@
       align-items: center;
       justify-content: center;
     }
+    /* Letterbox in both fullscreen modes: the widest box of the map's
+       ratio that fits the viewport, so markers stay on the map. The
+       width must be explicit: the card's inline-size containment gives
+       it no intrinsic width, so width:auto collapses it to 0 here. */
     .stage:fullscreen geo-clock-card,
-    .stage:-webkit-full-screen geo-clock-card {
-      width: auto;
+    .stage:-webkit-full-screen geo-clock-card,
+    body.pseudo-fs > .stage geo-clock-card {
+      width: min(100vw, calc(100vh * var(--geo-frame-ar, 2048 / 1068)));
     }
 
     /* Pseudo-fullscreen for iOS Safari and any other browser that
@@ -250,9 +252,6 @@
       display: flex;
       align-items: center;
       justify-content: center;
-    }
-    body.pseudo-fs > .stage geo-clock-card {
-      width: auto;
     }
 
     main {
@@ -409,6 +408,7 @@
       // (button: absolute, error: hidden) so layout order doesn't
       // affect visuals.
       stage.appendChild(card);
+      mirrorFrameAspectRatio(card);
       // Hand the card to the config panel: it reads the initial
       // config (URL params > localStorage > defaults), applies it
       // (mainTimeSource defaults to 'home', which falls through to
@@ -456,11 +456,9 @@
     }
     function enterPseudoFullscreen() {
       document.body.classList.add('pseudo-fs');
-      setCardFullBleed(true);
     }
     function exitPseudoFullscreen() {
       document.body.classList.remove('pseudo-fs');
-      setCardFullBleed(false);
     }
     function enterFullscreen() {
       const req = stage.requestFullscreen || stage.webkitRequestFullscreen;
@@ -501,41 +499,29 @@
       }
     });
 
-    // In fullscreen, LETTERBOX the card: keep its viewBox aspect ratio
-    // and size it to the largest box that fits the viewport, centered,
-    // with black bars on the short axis. We deliberately do NOT crop to
-    // full-bleed — the markers are an HTML overlay positioned by
-    // percentage of the frame, which only lines up with the SVG map
-    // when the frame keeps the viewBox aspect ratio. Cropping (slice)
-    // broke that alignment (markers drifted), so letterbox it is.
-    //
-    // height = min(100vh, 100vw / AR) picks the limiting viewport axis;
-    // width:auto then follows from the frame's own aspect-ratio (which
-    // we leave intact, unlike the old full-bleed path that set it to
-    // auto). --geo-frame-ar is published by the card's render so the
-    // value tracks the band toggle (totalH changes the ratio). The
-    // override lives on the shadow .frame, out of page-CSS reach, so we
-    // set inline styles on entry and clear them on exit. .stage's flex
-    // centering + geo-clock-card{width:auto} center the result.
-    function setCardFullBleed(on) {
-      const card = document.querySelector('geo-clock-card');
-      const frame = card?.shadowRoot?.querySelector('.frame');
-      if (!frame) return;
-      if (on) {
-        frame.style.height = 'min(100vh, calc(100vw / var(--geo-frame-ar)))';
-        frame.style.width = 'auto';
-        frame.style.maxWidth = '100vw';
-      } else {
-        frame.style.height = '';
-        frame.style.width = '';
-        frame.style.maxWidth = '';
-      }
+    // The card publishes its map ratio as --geo-frame-ar on its shadow
+    // .frame, out of page-CSS reach, so mirror it onto <html> for the
+    // .stage and fullscreen sizing. Re-mirror on each frame style
+    // change: the band toggle changes the ratio. Same as newtab.js.
+    function mirrorFrameAspectRatio(card) {
+      const mirror = (frame) => {
+        const ar = getComputedStyle(frame).getPropertyValue('--geo-frame-ar').trim();
+        if (ar) document.documentElement.style.setProperty('--geo-frame-ar', ar);
+      };
+      const waitForFrame = () => {
+        const frame = card.shadowRoot?.querySelector('.frame');
+        if (!frame) {
+          requestAnimationFrame(waitForFrame);
+          return;
+        }
+        mirror(frame);
+        new MutationObserver(() => mirror(frame)).observe(frame, {
+          attributes: true,
+          attributeFilter: ['style'],
+        });
+      };
+      waitForFrame();
     }
-    function syncFullBleed() { setCardFullBleed(inAnyFullscreen()); }
-    document.addEventListener('fullscreenchange', syncFullBleed);
-    document.addEventListener('webkitfullscreenchange', syncFullBleed);
-    // (pseudo-fs has no change event; enter/exitPseudoFullscreen
-    // call setCardFullBleed directly.)
   </script>
   <!-- Separate tag so PWA registration/install UI still runs if the
        card bundle import above fails. -->
