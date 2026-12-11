@@ -24,6 +24,12 @@
       default): Mac v0.4.0-alpha, with card 0.5.0-beta1.
 - [x] Beta `v0.5.0-beta1`, merged to `main` so geoclock.world
       deploys it at `/v0.5.0-beta1/`.
+- [x] Fix (issue #20): geoclock.world fullscreen showed only black
+      since 0.2.11. The card's inline-size containment gives it no
+      intrinsic width, so the page's `width: auto` made it 0 px wide.
+      The page now sets the letterbox width, as the Chrome extension
+      does. With the hour band off, the windowed map no longer has a
+      black strip below it.
 - [ ] Chrome extension 0.5.0 to the store (also brings the 0.4.0
       24-hour option).
 - [ ] Final 0.5.0: remove the beta note from the README "What it
