@@ -5,7 +5,7 @@
  * custom element at import time, which node can't do).
  */
 
-import type { TimeFormat } from './types.js';
+import type { ActionConfig, TimeFormat } from './types.js';
 
 export function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
@@ -130,4 +130,29 @@ export function sanitizeCssColor(input: string | undefined): string | undefined 
     return CSS.supports('color', v) ? v : undefined;
   }
   return v;
+}
+
+/** Keep a tap action only when it can do something: an object with a
+ *  string `action` other than `none`. Everything else counts as unset,
+ *  so the marker takes no clicks and its DOM is as before. HA checks
+ *  the action's own keys when it runs it. */
+export function sanitizeAction(input: unknown): ActionConfig | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return undefined;
+  }
+  const action = (input as { action?: unknown }).action;
+  if (typeof action !== 'string' || action === '' || action === 'none') {
+    return undefined;
+  }
+  return input as ActionConfig;
+}
+
+/** Detail of the `hass-action` event that HA's app shell handles. HA
+ *  reads `config.tap_action` for a tap, and `config.entity` is the
+ *  entity that more-info opens. */
+export function hassActionDetail(
+  entity: string,
+  tapAction: ActionConfig,
+): { config: { entity: string; tap_action: ActionConfig }; action: 'tap' } {
+  return { config: { entity, tap_action: tapAction }, action: 'tap' };
 }

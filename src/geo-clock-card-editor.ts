@@ -12,6 +12,7 @@
 import { LitElement, html, css, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type {
+  ActionConfig,
   GeoClockCardConfig,
   HassLike,
   MarkerConfig,
@@ -370,6 +371,44 @@ export class GeoClockCardEditor extends LitElement {
     'entity',
   ];
 
+  // No toggle: markers are zones, people and trackers.
+  private static readonly TAP_ACTIONS = [
+    'more-info',
+    'navigate',
+    'url',
+    'perform-action',
+    'assist',
+    'none',
+  ];
+
+  /** HA's own action picker, as in HA's card editors. Its "Default"
+   *  entry clears the action, and a marker with no action takes no
+   *  taps. `entity` lets more-info show which entity it opens. */
+  private renderAction(
+    label: string,
+    value: ActionConfig | undefined,
+    entity: string | undefined,
+    onChange: (value: ActionConfig | undefined) => void,
+  ): TemplateResult {
+    return html`
+      <ha-selector
+        .hass=${this.hass}
+        .selector=${{
+          ui_action: {
+            actions: GeoClockCardEditor.TAP_ACTIONS,
+            default_action: 'none',
+          },
+        }}
+        .label=${label}
+        .value=${value}
+        .context=${entity ? { entity_id: entity } : undefined}
+        .required=${false}
+        @value-changed=${(e: CustomEvent) =>
+          onChange((e.detail?.value as ActionConfig | undefined) ?? undefined)}
+      ></ha-selector>
+    `;
+  }
+
   /** Replace the markers array on the config and emit a change. We
    *  build a fresh array each time so HA sees a new reference and
    *  re-saves. Empty arrays clear the field entirely (matches the
@@ -441,6 +480,9 @@ export class GeoClockCardEditor extends LitElement {
     }
     if (patch.color !== undefined && (patch.color ?? '') === '') {
       delete cleaned.color;
+    }
+    if ('tap_action' in patch && !patch.tap_action) {
+      delete cleaned.tap_action;
     }
     list[index] = cleaned as unknown as MarkerConfig;
     this.updateMarkers(list);
@@ -517,11 +559,19 @@ export class GeoClockCardEditor extends LitElement {
           c.showHomeMarker ?? false,
         )}
         ${c.showHomeMarker
-          ? this.renderSwitch(
-              'showHomeMarkerLabel',
-              'Show home name and current time under the marker',
-              c.showHomeMarkerLabel ?? false,
-            )
+          ? html`
+              ${this.renderSwitch(
+                'showHomeMarkerLabel',
+                'Show home name and current time under the marker',
+                c.showHomeMarkerLabel ?? false,
+              )}
+              ${this.renderAction(
+                'Home marker tap action',
+                c.home_tap_action,
+                'zone.home',
+                (v) => this.fire('home_tap_action', v),
+              )}
+            `
           : ''}
       </div>
 
@@ -576,6 +626,24 @@ export class GeoClockCardEditor extends LitElement {
           'Show clock readout (local time + date)',
           c.showClock ?? true,
         )}
+        ${c.showClock ?? true
+          ? html`
+              <div class="color-row">
+                <label for="clock-color">Clock text color</label>
+                <input
+                  id="clock-color"
+                  type="color"
+                  .value=${this.colorAsHex(c.clockColor, '#ffffff')}
+                  @change=${this.colorField('clockColor')}
+                />
+              </div>
+              ${this.renderSwitch(
+                'clockBackdrop',
+                'Dark panel behind the clock and date (readable on bright ice)',
+                c.clockBackdrop ?? false,
+              )}
+            `
+          : ''}
         ${this.renderSwitch('showUTC', 'Show UTC time', c.showUTC ?? true)}
         ${this.renderSwitch(
           'showTimezoneBand',
@@ -763,6 +831,12 @@ export class GeoClockCardEditor extends LitElement {
                   'Label (optional — defaults to entity friendly_name)',
                   m.label ?? '',
                   (v) => this.patchMarker(i, { label: v }),
+                )}
+                ${this.renderAction(
+                  'Tap action',
+                  m.tap_action,
+                  m.entity || undefined,
+                  (v) => this.patchMarker(i, { tap_action: v }),
                 )}
                 <div class="color-row">
                   <label for="marker-color-${i}">Marker color (optional)</label>
