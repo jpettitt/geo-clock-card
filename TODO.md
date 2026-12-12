@@ -34,6 +34,17 @@
       vitest, terser and others; none ship in the bundle). A short
       copy step in `rollup.config.mjs` replaces `rollup-plugin-copy`.
       The built `dist/` is byte-identical.
+- [x] Tap actions on markers (issue #23): `home_tap_action` and a
+      per-marker `tap_action`, run by HA's own handler (`hass-action`
+      event), so navigate, more-info, url, perform-action and assist
+      all work. The editor uses HA's action picker. A marker with an
+      action takes the tap on its 36 px halo and is a keyboard button.
+      Unset, the DOM is as before.
+- [x] Clock text color and panel (issue #23): `clockColor` (also
+      `--geo-clock-color`) for the clock and the date, and opt-in
+      `clockBackdrop`, a dark panel behind them. One color can't fix
+      the reporter's case: the map's bottom edge is Antarctica, white
+      in December daylight and dark at night.
 - [ ] Chrome extension 0.5.0 to the store (also brings the 0.4.0
       24-hour option).
 - [ ] Final 0.5.0: remove the beta note from the README "What it

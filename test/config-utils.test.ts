@@ -7,6 +7,8 @@ import {
   parseFrozenNow,
   sanitizeCssColor,
   sanitizeImageryBase,
+  sanitizeAction,
+  hassActionDetail,
 } from '../src/config-utils.js';
 
 const BUNDLE_URL = 'https://ha.example/hacsfiles/geo-clock-card/geo-clock-card.js';
@@ -173,5 +175,44 @@ describe('sanitizeImageryBase', () => {
   it('returns undefined for unset/empty input', () => {
     expect(sanitizeImageryBase(undefined, BUNDLE_URL)).toBeUndefined();
     expect(sanitizeImageryBase('', BUNDLE_URL)).toBeUndefined();
+  });
+});
+
+describe('sanitizeAction', () => {
+  it('keeps an action that can run, unchanged', () => {
+    const nav = { action: 'navigate', navigation_path: '/lovelace/weather' };
+    expect(sanitizeAction(nav)).toBe(nav);
+    const info = { action: 'more-info' };
+    expect(sanitizeAction(info)).toBe(info);
+  });
+
+  it('treats anything that cannot run as unset', () => {
+    // Unset keeps the marker's DOM and behaviour as before the option.
+    for (const bad of [
+      undefined,
+      null,
+      'navigate',
+      42,
+      true,
+      [],
+      [{ action: 'navigate' }],
+      {},
+      { action: '' },
+      { action: 'none' },
+      { action: 5 },
+      { navigation_path: '/lovelace/0' },
+    ]) {
+      expect(sanitizeAction(bad)).toBeUndefined();
+    }
+  });
+});
+
+describe('hassActionDetail', () => {
+  it('has the shape HA\'s app shell reads for a tap', () => {
+    const tap = { action: 'navigate', navigation_path: '/lovelace/1' };
+    expect(hassActionDetail('zone.home', tap)).toEqual({
+      config: { entity: 'zone.home', tap_action: tap },
+      action: 'tap',
+    });
   });
 });

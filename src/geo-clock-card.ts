@@ -3,6 +3,7 @@ import {
   html,
   css,
   svg,
+  nothing,
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
@@ -16,6 +17,8 @@ import {
   parseFrozenNow,
   sanitizeCssColor,
   sanitizeImageryBase,
+  sanitizeAction,
+  hassActionDetail,
 } from './config-utils.js';
 import { subsolarPoint, type SubsolarPoint } from './sun.js';
 import {
@@ -49,6 +52,7 @@ import {
 } from './intl.js';
 import { hassChangeAffects } from './hass-change.js';
 import type {
+  ActionConfig,
   GeoClockCardConfig,
   HassLike,
   MarkerConfig,
@@ -311,6 +315,7 @@ export class GeoClockCard extends LitElement {
     .local-time {
       font-size: clamp(1rem, 2.4vw, 1.7rem);
       font-weight: 500;
+      color: var(--geo-clock-color, #fff);
     }
     .utc-time {
       font-size: clamp(0.75rem, 1.4vw, 1rem);
@@ -324,6 +329,23 @@ export class GeoClockCard extends LitElement {
       font-family: var(--paper-font-headline_-_font-family, system-ui, sans-serif);
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
       font-size: clamp(0.85rem, 1.6vw, 1.15rem);
+      color: var(--geo-clock-color, #fff);
+    }
+    /* Opt-in panel behind the readout and the date: no one text color
+       reads on both sunlit ice and night. Offsets minus the padding
+       keep the text where it is without the panel. */
+    .readout.backdrop,
+    .date.backdrop {
+      background: var(--geo-clock-backdrop, rgba(8, 14, 28, 0.6));
+      padding: 4px 10px;
+      border-radius: 8px;
+      bottom: 6px;
+    }
+    .readout.backdrop {
+      left: 4px;
+    }
+    .date.backdrop {
+      right: 4px;
     }
 
     /* Hour band */
@@ -410,6 +432,27 @@ export class GeoClockCard extends LitElement {
     .home-marker .marker-dot {
       pointer-events: none;
       cursor: default;
+    }
+    /* A marker with a tap action takes the tap on its whole 36 px halo:
+       the 14 px dot is small for a finger. The ring is the dot's own
+       pseudo-element, so hover and the popup work as before. */
+    .marker.has-action .marker-dot {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .marker.has-action .marker-dot::before {
+      content: '';
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+    }
+    .marker.has-action .marker-dot:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
     }
     /* Overlays placed in map percent: Sun, Moon and markers. The box
        fills the frame. The layer is the svg's map box, which is larger
@@ -660,6 +703,8 @@ export class GeoClockCard extends LitElement {
       twilightDegrees: clamp(num(config.twilightDegrees, 8), 1, 18),
       updateInterval: clamp(num(config.updateInterval, 1), 1, 600),
       showClock: config.showClock ?? true,
+      clockColor: sanitizeCssColor(config.clockColor),
+      clockBackdrop: config.clockBackdrop === true,
       showUTC: config.showUTC ?? true,
       showTimezoneBand: config.showTimezoneBand ?? true,
       showTimezoneBoundaries: config.showTimezoneBoundaries ?? true,
@@ -687,6 +732,7 @@ export class GeoClockCard extends LitElement {
       centerEntity: config.centerEntity,
       showHomeMarker: config.showHomeMarker ?? false,
       showHomeMarkerLabel: config.showHomeMarkerLabel ?? false,
+      homeTapAction: sanitizeAction(config.home_tap_action),
       showSunMarker: config.showSunMarker ?? false,
       showMoonMarker: config.showMoonMarker ?? false,
       markers: sanitizeMarkers(config.markers),
@@ -1158,6 +1204,7 @@ export class GeoClockCard extends LitElement {
         lat,
         lon,
         tzid,
+        tapAction: m.tap_action,
       });
     }
     return out;
@@ -1364,7 +1411,11 @@ export class GeoClockCard extends LitElement {
       ` --geo-night-contrast: ${this.config.nightContrast};` +
       ` --geo-twilight-color: ${this.config.twilightColor};` +
       ` --geo-twilight-opacity: ${this.config.twilightOpacity};` +
-      ` --geo-tz-line: ${this.config.timezoneLineColor};`;
+      ` --geo-tz-line: ${this.config.timezoneLineColor};` +
+      // Only when set, so a theme's --geo-clock-color still applies.
+      (this.config.clockColor
+        ? ` --geo-clock-color: ${this.config.clockColor};`
+        : '');
 
     return html`
       <div class="frame" style="${frameStyle}">
@@ -1598,13 +1649,15 @@ export class GeoClockCard extends LitElement {
             </div></div>`
           : ''}
         ${this.config.showClock
-          ? html`<div class="readout">
+          ? html`<div
+                class=${this.config.clockBackdrop ? 'readout backdrop' : 'readout'}
+              >
                 <div class="local-time">${localTime}</div>
                 ${this.config.showUTC
                   ? html`<div class="utc-time">${utcTime}</div>`
                   : ''}
               </div>
-              <div class="date">${dateStr}</div>`
+              <div class=${this.config.clockBackdrop ? 'date backdrop' : 'date'}>${dateStr}</div>`
           : ''}
         ${this.renderPopup(displayNow)}
       </div>
@@ -1769,6 +1822,7 @@ export class GeoClockCard extends LitElement {
     const leftPct = (x / MAP_W) * 100;
     const topPct = ((y - yMin) / totalH) * 100;
     const showLabel = this.config.showHomeMarkerLabel;
+    const action = this.config.homeTapAction;
     const tz = this.resolveHomeTimezone();
     // The home marker follows the same compact degrade as the user
     // markers so a narrow card doesn't keep one full-size label —
@@ -1794,11 +1848,18 @@ export class GeoClockCard extends LitElement {
       : '';
     return html`
       <div
-        class="marker home-marker"
+        class="marker home-marker${action ? ' has-action' : ''}"
         style="left: ${leftPct}%; top: ${topPct}%;"
       >
         <div class="marker-halo"></div>
-        <div class="marker-dot"></div>
+        <div
+          class="marker-dot"
+          role=${action ? 'button' : nothing}
+          tabindex=${action ? '0' : nothing}
+          aria-label=${action ? label : nothing}
+          @click=${(e: Event) => this.runTapAction(e, 'zone.home', action)}
+          @keydown=${(e: Event) => this.runTapAction(e, 'zone.home', action)}
+        ></div>
         ${showLabel
           ? html`
               <div class=${textClass}>
@@ -1929,16 +1990,24 @@ export class GeoClockCard extends LitElement {
       const fillStyle = fill ? `background: ${fill};` : '';
       return html`
         <div
-          class="marker${isActive ? ' is-active' : ''}"
+          class="marker${isActive ? ' is-active' : ''}${m.tapAction
+            ? ' has-action'
+            : ''}"
           style="left: ${leftPct}%; top: ${topPct}%;"
         >
           <div class="marker-halo" style=${fillStyle}></div>
           <div
             class="marker-dot"
             style=${fillStyle}
+            role=${m.tapAction ? 'button' : nothing}
+            tabindex=${m.tapAction ? '0' : nothing}
+            aria-label=${m.tapAction ? m.label : nothing}
             @pointerenter=${(e: PointerEvent) => this.onMarkerEnter(e, m)}
             @pointermove=${this.onZoneMove}
             @pointerleave=${this.onMarkerLeave}
+            @click=${(e: Event) => this.runTapAction(e, m.entity, m.tapAction)}
+            @keydown=${(e: Event) =>
+              this.runTapAction(e, m.entity, m.tapAction)}
           ></div>
           ${mode !== 'hover'
             ? html`
@@ -1964,6 +2033,35 @@ export class GeoClockCard extends LitElement {
     this.updateHoverPos(e);
     if (e.pointerType === 'touch') this.armTouchAutoDismiss();
   };
+
+  /** Hand a marker's tap action to HA's app shell, which runs it as for
+   *  any card. The popup from the tap's own pointerenter would
+   *  otherwise stay over the next view or the more-info dialog. */
+  private runTapAction(
+    e: Event,
+    entity: string,
+    action: ActionConfig | undefined,
+  ): void {
+    if (!action) return;
+    if (e instanceof KeyboardEvent) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+    }
+    e.stopPropagation();
+    this.clearDismissTimer();
+    this.clearIdleTimer();
+    this.hoveredIana = null;
+    this.hoveredOffset = null;
+    this.hoveredMarker = null;
+    this.hoverPos = null;
+    this.dispatchEvent(
+      new CustomEvent('hass-action', {
+        bubbles: true,
+        composed: true,
+        detail: hassActionDetail(entity, action),
+      }),
+    );
+  }
 
   private onMarkerLeave = (e: PointerEvent): void => {
     if (e.pointerType === 'touch') {
@@ -2254,6 +2352,7 @@ function sanitizeMarkers(
       dayColor: typeof raw.dayColor === 'string' ? raw.dayColor : undefined,
       nightColor:
         typeof raw.nightColor === 'string' ? raw.nightColor : undefined,
+      tap_action: sanitizeAction(raw.tap_action),
     });
   }
   return out;

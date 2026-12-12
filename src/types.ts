@@ -61,6 +61,16 @@ export type MainTimeSource = 'home' | 'device' | 'entity';
  *    phones, and narrow HA dashboard columns. */
 export type MarkerLabelMode = 'always' | 'hover' | 'compact' | 'auto';
 
+/** A Home Assistant action, as HA cards store it (`tap_action:` in YAML):
+ *  `action` is navigate, more-info, url, perform-action, assist or none,
+ *  and the other keys belong to that action (`navigation_path`,
+ *  `url_path`, ...). HA's own handler runs it, so the card only checks
+ *  the shape. */
+export interface ActionConfig {
+  action: string;
+  [key: string]: unknown;
+}
+
 /** A single map marker — the time at the entity's location is computed
  *  from its `latitude`/`longitude` attributes. */
 export interface MarkerConfig {
@@ -87,6 +97,10 @@ export interface MarkerConfig {
   /** Optional dot color used while the marker's location is in
    *  night (sun below the horizon). See `dayColor`. */
   nightColor?: string;
+  /** HA action for a tap or click on the marker. Unset (or
+   *  `action: none`) keeps the marker as it was: hover popup only.
+   *  `more-info` opens this marker's entity. */
+  tap_action?: ActionConfig;
 }
 
 /** A marker after we've resolved its entity to live coordinates +
@@ -108,6 +122,8 @@ export interface ResolvedMarker {
   lat: number;
   lon: number;
   tzid: string | null;
+  /** The marker's tap action, when it has one. */
+  tapAction?: ActionConfig;
 }
 
 export interface GeoClockCardConfig {
@@ -133,6 +149,10 @@ export interface GeoClockCardConfig {
    *  current local time at the HA-configured zone underneath it.
    *  Default false. Ignored when `showHomeMarker` is false. */
   showHomeMarkerLabel?: boolean;
+  /** HA action for a tap or click on the home marker. Unset by
+   *  default (the home marker takes no clicks). `more-info` opens
+   *  `zone.home`. */
+  home_tap_action?: ActionConfig;
   /** Draw the Sun at the subsolar point (where it is overhead).
    *  Default false. */
   showSunMarker?: boolean;
@@ -155,6 +175,14 @@ export interface GeoClockCardConfig {
    *  screensaver, where a frame rendered minutes ago would otherwise
    *  show a frozen HH:MM:SS). */
   showClock?: boolean;
+  /** Text color of the clock readout's local time and the date. Any
+   *  CSS color string. Default white; themes can set
+   *  `--geo-clock-color`. The UTC line keeps its own color. */
+  clockColor?: string;
+  /** Draw a translucent dark panel behind the clock readout and the
+   *  date, so they stay readable over bright ice or desert. Default
+   *  false. */
+  clockBackdrop?: boolean;
   /** Show UTC time below local time. Default true. */
   showUTC?: boolean;
   /** Show the hour-of-day band across the top. Default true. */
@@ -236,6 +264,9 @@ export interface ResolvedConfig {
   twilightDegrees: number;
   updateInterval: number;
   showClock: boolean;
+  /** Sanitized; `undefined` lets `--geo-clock-color` (or white) apply. */
+  clockColor: string | undefined;
+  clockBackdrop: boolean;
   showUTC: boolean;
   showTimezoneBand: boolean;
   showTimezoneBoundaries: boolean;
@@ -252,6 +283,7 @@ export interface ResolvedConfig {
   centerEntity?: string;
   showHomeMarker: boolean;
   showHomeMarkerLabel: boolean;
+  homeTapAction: ActionConfig | undefined;
   showSunMarker: boolean;
   showMoonMarker: boolean;
   markers: MarkerConfig[];

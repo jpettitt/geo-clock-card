@@ -68,6 +68,12 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
 - **Home marker** — optional dot at your HA-configured location that
   tracks the map's drift, with an opt-in label + current local time
   beneath it.
+- **Tap actions on markers** — the home marker and each location
+  marker can run a Home Assistant action when you tap it: open a
+  dashboard view, show more-info, open a URL, or perform an action.
+  A marker with an action takes the tap on its full halo. On a touch
+  screen, the tap runs the action instead of the time popup. This
+  comes in 0.5.0.
 - **Location markers** — pin any list of HA entities (zones, persons,
   device-trackers) on the map; each shows the entity's label and the
   current local time at that zone (DST-aware, looked up from its
@@ -77,6 +83,9 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
   whose date has rolled over is obvious at a glance — toggle off if
   you want time-only. Per-marker color, or a card-wide default that
   themes can override via `--geo-marker-color`.
+- **Clock text color and panel** — set the color of the clock and the
+  date, and add a dark panel behind them so they stay readable when
+  bright ice or desert is below them. This comes in 0.5.0.
 - **Main-clock time source** — the wall-clock readout can read from
   your HA location (default), the viewing device, or any HA entity
   with a longitude/latitude. *(Breaking change in v0.2.0: pre-0.2.0
@@ -191,6 +200,9 @@ centerLongitude: -119       # required when center: longitude. -180..180.
 centerEntity: zone.home     # required when center: entity. Must expose a longitude attribute.
 showHomeMarker: false       # render a dot at hass.config.latitude/longitude
 showHomeMarkerLabel: false  # also show home name + current local time under the dot
+home_tap_action:            # optional: an HA action when you tap the home marker
+  action: navigate          # navigate | more-info | url | perform-action | assist | none
+  navigation_path: /lovelace/weather   # more-info opens zone.home
 showSunMarker: false        # show the Sun where it is overhead (the subsolar point)
 showMoonMarker: false       # show the Moon where it is overhead, with its phase
 
@@ -225,6 +237,8 @@ markers:
   - entity: person.alice
     dayColor: "#ff9933"      # optional day/night pair — this marker recolors
     nightColor: "#3da9fc"    # live as the terminator crosses its location
+    tap_action:              # optional: an HA action when you tap the marker
+      action: more-info      # opens this marker's entity
 markerLabelMode: auto       # auto | always | compact | hover
                             # auto (default): full name+time labels, degrading to
                             # compact (small time-only, tap for full info) when the
@@ -239,6 +253,9 @@ markerShowDay: true         # append weekday after the time (e.g. "12:22 PM Frid
 # Overlays
 showClock: true             # main clock readout + date (off for embedders
                             # that draw their own live clock, e.g. screensavers)
+clockColor: "#ffffff"       # color of the clock and the date (the UTC line
+                            # keeps its own color)
+clockBackdrop: false        # dark panel behind the clock and the date
 showTimezoneBand: true      # hour-of-day numbers across the top
 showTimezoneBoundaries: true # IANA hover/identify popup hit layer
 showTimezoneRegions: true   # 15° offset rectangle bands (defaults to
@@ -296,6 +313,8 @@ geo-clock-card:
   --geo-tz-line: rgba(255, 255, 255, 0.18)
   --geo-home-marker: var(--accent-color, "#ff7a3d")
   --geo-marker-color: "#3da9fc"
+  --geo-clock-color: "#ffffff"
+  --geo-clock-backdrop: rgba(8, 14, 28, 0.6)
 ```
 
 Most of these have a matching named config option (e.g. `dayBrightness`
