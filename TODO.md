@@ -30,6 +30,10 @@
       The page now sets the letterbox width, as the Chrome extension
       does. With the hour band off, the windowed map no longer has a
       black strip below it.
+- [x] Dev dependencies: cleared all 12 Dependabot alerts (vite,
+      vitest, terser and others; none ship in the bundle). A short
+      copy step in `rollup.config.mjs` replaces `rollup-plugin-copy`.
+      The built `dist/` is byte-identical.
 - [ ] Chrome extension 0.5.0 to the store (also brings the 0.4.0
       24-hour option).
 - [ ] Final 0.5.0: remove the beta note from the README "What it
