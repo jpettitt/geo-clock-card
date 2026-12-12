@@ -39,7 +39,7 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
   Moon where it is overhead, at its current phase. The lit side of the
   Moon faces the Sun. The Moon image is NASA's. In Home Assistant, this
   comes in 0.5.0, which is in beta now. To install it, see the
-  [0.5.0-beta1 release notes](https://github.com/jpettitt/geo-clock-card/releases/tag/v0.5.0-beta1).
+  [0.5.0-beta2 release notes](https://github.com/jpettitt/geo-clock-card/releases/tag/v0.5.0-beta2).
 - **Twilight glow** — warm sunrise/sunset rim along the terminator, screen-
   blended over the day side.
 - **Hour band** — 25 column meridians at every 15° of longitude, with the
