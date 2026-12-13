@@ -9,7 +9,9 @@ import {
   sanitizeImageryBase,
   sanitizeAction,
   hassActionDetail,
+  timezonePopupPatch,
 } from '../src/config-utils.js';
+import type { GeoClockCardConfig } from '../src/types.js';
 
 const BUNDLE_URL = 'https://ha.example/hacsfiles/geo-clock-card/geo-clock-card.js';
 
@@ -214,5 +216,51 @@ describe('hassActionDetail', () => {
       config: { entity: 'zone.home', tap_action: tap },
       action: 'tap',
     });
+  });
+});
+
+describe('timezonePopupPatch', () => {
+  // The card's own defaults (setConfig in geo-clock-card.ts).
+  const layer = (c: GeoClockCardConfig) => c.showTimezoneBoundaries ?? true;
+  const bands = (c: GeoClockCardConfig) =>
+    c.showTimezoneRegions ?? c.showTimezoneBoundaries ?? true;
+  const OPT = [undefined, true, false] as const;
+  const configs: GeoClockCardConfig[] = OPT.flatMap((b) =>
+    OPT.map((r) => ({ type: 'custom:geo-clock-card', showTimezoneBoundaries: b, showTimezoneRegions: r })),
+  );
+
+  it('turns the layer on with the popup, and never changes the bands', () => {
+    for (const c of configs) {
+      for (const on of [true, false]) {
+        const next = { ...c, ...timezonePopupPatch(c, on) };
+        expect(next.showTimezonePopup).toBe(on);
+        expect(layer(next)).toBe(on ? true : layer(c));
+        expect(bands(next)).toBe(bands(c));
+      }
+    }
+  });
+
+  it('changes only the popup when the layer is already on', () => {
+    expect(timezonePopupPatch({}, true)).toEqual({ showTimezonePopup: true });
+    expect(timezonePopupPatch({ showTimezoneBoundaries: true }, true)).toEqual({
+      showTimezonePopup: true,
+    });
+  });
+
+  it('leaves the layer alone when the popup goes off', () => {
+    expect(timezonePopupPatch({ showTimezoneBoundaries: false }, false)).toEqual({
+      showTimezonePopup: false,
+    });
+  });
+
+  it('pins unset bands off and keeps set bands as they are', () => {
+    expect(timezonePopupPatch({ showTimezoneBoundaries: false }, true)).toEqual({
+      showTimezonePopup: true,
+      showTimezoneBoundaries: true,
+      showTimezoneRegions: false,
+    });
+    expect(
+      timezonePopupPatch({ showTimezoneBoundaries: false, showTimezoneRegions: true }, true),
+    ).toEqual({ showTimezonePopup: true, showTimezoneBoundaries: true });
   });
 });

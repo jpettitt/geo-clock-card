@@ -18,6 +18,7 @@ import type {
   MarkerConfig,
   MainTimeSource,
 } from './types.js';
+import { timezonePopupPatch } from './config-utils.js';
 
 @customElement('geo-clock-card-editor')
 export class GeoClockCardEditor extends LitElement {
@@ -184,12 +185,22 @@ export class GeoClockCardEditor extends LitElement {
    *  we deliberately don't update _config locally to avoid double
    *  renders / racy state with HA's roundtrip. */
   private fire(field: keyof GeoClockCardConfig, value: unknown): void {
+    this.firePatch({ [field]: value });
+  }
+
+  /** fire() for several fields in one config-changed: separate events
+   *  would each start from the same stale _config and drop the others. */
+  private firePatch(
+    patch: Partial<Record<keyof GeoClockCardConfig, unknown>>,
+  ): void {
     if (!this._config) return;
     const next: Record<string, unknown> = { ...this._config };
-    if (value === undefined || value === '' || value === null) {
-      delete next[field as string];
-    } else {
-      next[field as string] = value;
+    for (const [field, value] of Object.entries(patch)) {
+      if (value === undefined || value === '' || value === null) {
+        delete next[field];
+      } else {
+        next[field] = value;
+      }
     }
     this.dispatchEvent(
       new CustomEvent('config-changed', {
@@ -206,16 +217,22 @@ export class GeoClockCardEditor extends LitElement {
     field: keyof GeoClockCardConfig,
     label: string,
     checked: boolean,
+    {
+      onChange = (on: boolean) => this.fire(field, on),
+      helper,
+    }: { onChange?: (on: boolean) => void; helper?: string } = {},
   ): TemplateResult {
+    // helper, not a .help div: HA draws it inside the switch row, under
+    // the label; a div below the row reads as part of the next switch.
     return html`
       <ha-selector
         .hass=${this.hass}
         .selector=${{ boolean: {} }}
         .label=${label}
         .value=${checked}
+        .helper=${helper}
         .required=${false}
-        @value-changed=${(e: CustomEvent) =>
-          this.fire(field, e.detail?.value === true)}
+        @value-changed=${(e: CustomEvent) => onChange(e.detail?.value === true)}
       ></ha-selector>
     `;
   }
@@ -664,6 +681,13 @@ export class GeoClockCardEditor extends LitElement {
           'showTimezonePopup',
           'Show hover popup (live time at the pointed-to zone)',
           c.showTimezonePopup ?? true,
+          {
+            onChange: (on) => this.firePatch(timezonePopupPatch(c, on)),
+            helper:
+              (c.showTimezonePopup ?? true) && !(c.showTimezoneBoundaries ?? true)
+                ? 'Zone popups need the hover layer above. Marker popups work without it.'
+                : undefined,
+          },
         )}
         ${this.renderSwitch(
           'showSunMarker',

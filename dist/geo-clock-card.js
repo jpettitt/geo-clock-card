@@ -902,14 +902,15 @@ const de=e=>(t,i)=>{void 0!==i?i.addInitializer(()=>{customElements.define(e,t)}
       display: block;
       width: 100%;
     }
-  `}fire(e,t){if(!this._config)return;const i={...this._config};void 0===t||""===t||null===t?delete i[e]:i[e]=t,this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:i},bubbles:!0,composed:!0}))}renderSwitch(e,t,i){return q`
+  `}fire(e,t){this.firePatch({[e]:t})}firePatch(e){if(!this._config)return;const t={...this._config};for(const[i,o]of Object.entries(e))void 0===o||""===o||null===o?delete t[i]:t[i]=o;this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:t},bubbles:!0,composed:!0}))}renderSwitch(e,t,i,{onChange:o=t=>this.fire(e,t),helper:r}={}){return q`
       <ha-selector
         .hass=${this.hass}
         .selector=${{boolean:{}}}
         .label=${t}
         .value=${i}
+        .helper=${r}
         .required=${!1}
-        @value-changed=${t=>this.fire(e,!0===t.detail?.value)}
+        @value-changed=${e=>o(!0===e.detail?.value)}
       ></ha-selector>
     `}renderNumber(e,t,i,o,r){return q`
       <ha-selector
@@ -1042,7 +1043,7 @@ const de=e=>(t,i)=>{void 0!==i?i.addInitializer(()=>{customElements.define(e,t)}
         ${this.renderSwitch("showTimezoneBand","Show hour-of-day band",e.showTimezoneBand??!0)}
         ${this.renderSwitch("showTimezoneBoundaries","Show time-zone hover layer (IANA zones)",e.showTimezoneBoundaries??!0)}
         ${this.renderSwitch("showTimezoneRegions","Show 15° offset bands",e.showTimezoneRegions??e.showTimezoneBoundaries??!0)}
-        ${this.renderSwitch("showTimezonePopup","Show hover popup (live time at the pointed-to zone)",e.showTimezonePopup??!0)}
+        ${this.renderSwitch("showTimezonePopup","Show hover popup (live time at the pointed-to zone)",e.showTimezonePopup??!0,{onChange:t=>this.firePatch(function(e,t){const i={showTimezonePopup:t};return t&&!(e.showTimezoneBoundaries??!0)&&(i.showTimezoneBoundaries=!0,null==e.showTimezoneRegions&&(i.showTimezoneRegions=!1)),i}(e,t)),helper:(e.showTimezonePopup??!0)&&!(e.showTimezoneBoundaries??!0)?"Zone popups need the hover layer above. Marker popups work without it.":void 0})}
         ${this.renderSwitch("showSunMarker","Show the Sun where it is overhead",e.showSunMarker??!1)}
         ${this.renderSwitch("showMoonMarker","Show the Moon where it is overhead, with its phase",e.showMoonMarker??!1)}
         <div class="native-select">

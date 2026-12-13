@@ -50,12 +50,14 @@
       24-hour option).
 - [ ] Final 0.5.0: remove the beta note from the README "What it
       does" list.
-- [ ] Editor nit: the popup needs the hover layer, so
-      `showTimezonePopup` alone shows nothing. When the user turns on
-      "Show hover popup", also turn on "Show time-zone hover layer".
-      Do it in the editor only: the card can't imply it, because the
-      popup defaults to on and would turn the layer back on for
-      everyone who turned it off.
+- [x] Editor: zone popups need the hover layer. Turning on "Show
+      hover popup" also turns on "Show time-zone hover layer", and pins
+      unset offset bands so they do not appear too. Turning the layer
+      off leaves the popup on (marker popups do not need the layer),
+      and a note under the popup switch tells why zone popups stop.
+      Editor only: the card can't imply it, because the popup defaults
+      to on and would turn the layer back on for everyone who turned it
+      off.
 
 ## v0.4.0
 

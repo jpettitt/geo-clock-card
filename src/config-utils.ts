@@ -1,11 +1,12 @@
 /**
- * Pure config-sanitization helpers shared by geo-clock-card.ts.
+ * Pure config-sanitization helpers shared by geo-clock-card.ts and
+ * its editor.
  * Kept free of Lit/DOM imports so they can be unit-tested under
  * vitest's node environment (the card module itself registers a
  * custom element at import time, which node can't do).
  */
 
-import type { ActionConfig, TimeFormat } from './types.js';
+import type { ActionConfig, GeoClockCardConfig, TimeFormat } from './types.js';
 
 export function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
@@ -155,4 +156,20 @@ export function hassActionDetail(
   tapAction: ActionConfig,
 ): { config: { entity: string; tap_action: ActionConfig }; action: 'tap' } {
   return { config: { entity, tap_action: tapAction }, action: 'tap' };
+}
+
+/** Config fields the editor's popup switch sets. Zone popups need the
+ *  hover layer, because its shapes take the pointer, so turning the
+ *  popup on turns the layer on. The offset bands default to the layer:
+ *  when they are unset, pin them so that they do not appear too. */
+export function timezonePopupPatch(
+  config: Pick<GeoClockCardConfig, 'showTimezoneBoundaries' | 'showTimezoneRegions'>,
+  on: boolean,
+): Partial<GeoClockCardConfig> {
+  const patch: Partial<GeoClockCardConfig> = { showTimezonePopup: on };
+  if (on && !(config.showTimezoneBoundaries ?? true)) {
+    patch.showTimezoneBoundaries = true;
+    if (config.showTimezoneRegions == null) patch.showTimezoneRegions = false;
+  }
+  return patch;
 }

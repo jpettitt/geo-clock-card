@@ -261,7 +261,8 @@ showTimezoneBoundaries: true # IANA hover/identify popup hit layer
 showTimezoneRegions: true   # 15° offset rectangle bands (defaults to
                             # showTimezoneBoundaries; set independently to
                             # show the bands as chrome without the popup)
-showTimezonePopup: true     # live-time popup on hover/tap
+showTimezonePopup: true     # live-time popup on hover/tap (zone popups
+                            # need showTimezoneBoundaries)
 showUTC: true               # UTC time below the local clock
 
 # Localization (optional; defaults to the browser/runtime locale)
