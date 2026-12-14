@@ -26,6 +26,7 @@
       deploys it at `/v0.5.0-beta1/`.
 - [x] Beta `v0.5.0-beta2`: tap actions and clock color (issue #23).
 - [x] Final 0.5.0, with the editor hover-layer change below.
+- [x] Mac app v0.4.1-alpha, with card 0.5.0.
 - [x] Fix (issue #20): geoclock.world fullscreen showed only black
       since 0.2.11. The card's inline-size containment gives it no
       intrinsic width, so the page's `width: auto` made it 0 px wide.
