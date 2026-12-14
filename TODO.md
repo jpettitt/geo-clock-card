@@ -25,6 +25,7 @@
 - [x] Beta `v0.5.0-beta1`, merged to `main` so geoclock.world
       deploys it at `/v0.5.0-beta1/`.
 - [x] Beta `v0.5.0-beta2`: tap actions and clock color (issue #23).
+- [x] Final 0.5.0, with the editor hover-layer change below.
 - [x] Fix (issue #20): geoclock.world fullscreen showed only black
       since 0.2.11. The card's inline-size containment gives it no
       intrinsic width, so the page's `width: auto` made it 0 px wide.
@@ -48,7 +49,7 @@
       in December daylight and dark at night.
 - [ ] Chrome extension 0.5.0 to the store (also brings the 0.4.0
       24-hour option).
-- [ ] Final 0.5.0: remove the beta note from the README "What it
+- [x] Final 0.5.0: remove the beta notes from the README "What it
       does" list.
 - [x] Editor: zone popups need the hover layer. Turning on "Show
       hover popup" also turns on "Show time-zone hover layer", and pins

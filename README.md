@@ -37,9 +37,7 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
   the seasons.
 - **Sun and Moon** (optional) — the Sun where it is overhead, and the
   Moon where it is overhead, at its current phase. The lit side of the
-  Moon faces the Sun. The Moon image is NASA's. In Home Assistant, this
-  comes in 0.5.0, which is in beta now. To install it, see the
-  [0.5.0-beta2 release notes](https://github.com/jpettitt/geo-clock-card/releases/tag/v0.5.0-beta2).
+  Moon faces the Sun. The Moon image is NASA's.
 - **Twilight glow** — warm sunrise/sunset rim along the terminator, screen-
   blended over the day side.
 - **Hour band** — 25 column meridians at every 15° of longitude, with the
@@ -72,8 +70,7 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
   marker can run a Home Assistant action when you tap it: open a
   dashboard view, show more-info, open a URL, or perform an action.
   A marker with an action takes the tap on its full halo. On a touch
-  screen, the tap runs the action instead of the time popup. This
-  comes in 0.5.0.
+  screen, the tap runs the action instead of the time popup.
 - **Location markers** — pin any list of HA entities (zones, persons,
   device-trackers) on the map; each shows the entity's label and the
   current local time at that zone (DST-aware, looked up from its
@@ -85,7 +82,7 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
   themes can override via `--geo-marker-color`.
 - **Clock text color and panel** — set the color of the clock and the
   date, and add a dark panel behind them so they stay readable when
-  bright ice or desert is below them. This comes in 0.5.0.
+  bright ice or desert is below them.
 - **Main-clock time source** — the wall-clock readout can read from
   your HA location (default), the viewing device, or any HA entity
   with a longitude/latitude. *(Breaking change in v0.2.0: pre-0.2.0
@@ -154,7 +151,7 @@ value after each update, because browsers keep files from `/local` for up to
 ```yaml
 lovelace:
   resources:
-    - url: /local/community/geo-clock-card/geo-clock-card.js?v=0.4.0
+    - url: /local/community/geo-clock-card/geo-clock-card.js?v=0.5.0
       type: module
 ```
 
