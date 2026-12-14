@@ -197,8 +197,8 @@ export interface GeoClockCardConfig {
    *  `showTimezoneBoundaries` for the interactive hover popup. */
   showTimezoneRegions?: boolean;
   /** Show the hover popup with live time at the pointed-to zone.
-   *  Default true. (Independent of `showTimezoneBoundaries` — you
-   *  can have visible bands without popups, or vice versa.) */
+   *  Default true. Zone popups need `showTimezoneBoundaries`, whose
+   *  shapes take the pointer; marker popups do not. */
   showTimezonePopup?: boolean;
   /** Stroke color of the time-zone overlay lines. Any CSS color
    *  string. Default 'rgba(255, 255, 255, 0.18)'. */

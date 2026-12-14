@@ -2,7 +2,6 @@
   "manifest_version": 3,
   "name": "GeoClock New Tab",
   "version": "0.5.0",
-  "version_name": "0.5.0-beta2",
   "description": "A live world day/night clock (NASA Blue/Black Marble) as your new tab page. Runs fully offline — all imagery and data are bundled.",
   "chrome_url_overrides": { "newtab": "newtab.html" },
   "icons": {
