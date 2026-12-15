@@ -2,7 +2,7 @@
 
 [![GitHub Release](https://img.shields.io/github/release/jpettitt/geo-clock-card.svg?style=for-the-badge)](https://github.com/jpettitt/geo-clock-card/releases)
 [![License](https://img.shields.io/github/license/jpettitt/geo-clock-card.svg?style=for-the-badge)](LICENSE)
-[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://hacs.xyz)
+[![HACS](https://img.shields.io/badge/HACS-Default-orange.svg?style=for-the-badge)](https://hacs.xyz)
 [![Maintenance](https://img.shields.io/maintenance/yes/2026?style=for-the-badge)](https://github.com/jpettitt/geo-clock-card)
 
 [![Add Repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpettitt&repository=geo-clock-card&category=plugin)
@@ -115,14 +115,14 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
 
 ## Install
 
+The card is in the default catalog of the Marketplace and HACS.
+
 ### Marketplace (Home Assistant 2026.11 and later)
 
 [![Open in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpettitt&repository=geo-clock-card&category=plugin)
 
-1. Select the button above. Or go to **Settings** > **Marketplace**, select
-   **Add from link**, enter `https://github.com/jpettitt/geo-clock-card` under
-   **GitHub link**, and select **Add**. If you must select a type, select
-   **Dashboard**.
+1. Go to **Settings** > **Marketplace** and search for **Geo Clock Card**. Or
+   select the button above.
 2. Select **Install**, then select **Install** again.
 3. Reload your browser.
 4. Add a card to your dashboard:
@@ -133,11 +133,9 @@ SHA-256 for `GeoClock-Offline-0.1.1-win-x64.exe` from that release:
 
 ### HACS (Home Assistant 2026.10 and earlier)
 
-1. Select the button in the Marketplace section. It also opens HACS. Or go
-   to HACS > ⋮ > **Custom repositories**, add
-   `https://github.com/jpettitt/geo-clock-card`, and select the type
-   **Dashboard**.
-2. Download **Geo Clock Card** from HACS.
+1. In HACS, search for **Geo Clock Card**. Or select the button in the
+   Marketplace section. It also opens HACS.
+2. Select **Download**.
 3. Reload your browser.
 4. Add the card as in step 4 of the Marketplace section.
 

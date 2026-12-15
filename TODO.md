@@ -69,9 +69,9 @@
 - [x] Beta `v0.4.0-beta1` (from `issue-13-24h-clock`).
 - [x] Beta `v0.4.0-beta2` (editor and light-theme fixes).
 - [x] Final 0.4.0.
-- [ ] Default catalog: hacs/default PR 15737 (opened 2026-12-06) adds
-      the repo to the `plugin` list. When it merges, change the README
-      `HACS-Custom` badge.
+- [x] Default catalog: hacs/default PR 15737 merged 2026-12-14. The
+      README badge says Default, and the install steps start with a
+      search, as the HACS reviewer asked.
 - [ ] Chrome extension: rebuild from 0.4.0 (24-hour option) and upload
       to the store.
 - [ ] README Configuration: the `dayBrightness` (0.5..2.0) and
